@@ -1,25 +1,22 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    id("com.google.dagger.hilt.android")
-    id("com.google.devtools.ksp")
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.codetaker.ammusic"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.codetaker.ammusic"
-        minSdk = 21
-        targetSdk = 36
+        minSdk = 24
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
@@ -44,7 +41,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-//            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -66,31 +62,37 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.constraintlayout)
-    implementation(libs.vectordrawable)
     implementation(libs.lifecycle.livedata.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.navigation.fragment.ktx)
     implementation(libs.navigation.ui.ktx)
-    implementation(libs.legacy.support.v4)
     implementation(libs.androidx.core.ktx)
     implementation(libs.activity)
-    implementation(libs.dexter)
     implementation(libs.sdp.android)
     implementation(libs.ssp.android)
-    implementation(libs.multidex)
+    implementation(libs.swiperefreshlayout)
 
+    // Room
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    implementation(libs.media2.player)
-    implementation(libs.media2.common)
-    implementation(libs.media2.session)
-    implementation(libs.media)
+    // Media3
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
 
+    // Image loading
+    implementation(libs.coil)
+
+    // DataStore
+    implementation(libs.datastore.preferences)
+
+    // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
 
+    // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
 }

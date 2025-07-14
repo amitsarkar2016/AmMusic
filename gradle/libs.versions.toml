@@ -1,55 +1,63 @@
 [versions]
 agp = "8.10.1"
-kotlin = "1.9.0"
-androidx-core-ktx = "1.13.0"
-appcompat = "1.6.1"
-material = "1.11.0"
-constraintlayout = "2.1.4"
-vectordrawable = "1.1.0"
-lifecycle = "2.7.0"
-navigation = "2.7.7"
-legacy-support = "1.0.0"
-activity = "1.9.0"
-dexter = "6.2.3"
-sdp-ssp = "1.1.0"
-multidex = "2.0.1"
+kotlin = "2.0.0"
+ksp = "2.0.0-1.0.24"
+androidx-core-ktx = "1.15.0"
+appcompat = "1.7.0"
+material = "1.12.0"
+constraintlayout = "2.2.0"
+lifecycle = "2.8.7"
+navigation = "2.8.5"
+activity = "1.9.3"
+swiperefreshlayout = "1.1.0"
+sdp-ssp = "1.1.1"
 room = "2.6.1"
-media2 = "1.3.0"
-media = "1.7.0"
+media3 = "1.5.0"
 junit = "4.13.2"
-androidx-junit = "1.1.5"
-espresso-core = "3.5.1"
+androidx-junit = "1.2.1"
+espresso-core = "3.6.1"
 hiltAndroid = "2.51.1"
+coil = "2.7.0"
+datastore = "1.1.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core-ktx" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
-vectordrawable = { module = "androidx.vectordrawable:vectordrawable", version.ref = "vectordrawable" }
 lifecycle-livedata-ktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version.ref = "lifecycle" }
 lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 navigation-fragment-ktx = { module = "androidx.navigation:navigation-fragment-ktx", version.ref = "navigation" }
 navigation-ui-ktx = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "navigation" }
-legacy-support-v4 = { module = "androidx.legacy:legacy-support-v4", version.ref = "legacy-support" }
-activity = { module = "androidx.activity:activity", version.ref = "activity" }
-dexter = { module = "com.karumi:dexter", version.ref = "dexter" }
+activity = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
 sdp-android = { module = "com.intuit.sdp:sdp-android", version.ref = "sdp-ssp" }
 ssp-android = { module = "com.intuit.ssp:ssp-android", version.ref = "sdp-ssp" }
-multidex = { module = "androidx.multidex:multidex", version.ref = "multidex" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-media2-player = { module = "androidx.media2:media2-player", version.ref = "media2" }
-media2-common = { module = "androidx.media2:media2-common", version.ref = "media2" }
-media2-session = { module = "androidx.media2:media2-session", version.ref = "media2" }
-media = { module = "androidx.media:media", version.ref = "media" }
+swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
+
+# Media3
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
+
+# Image loading
+coil = { module = "io.coil-kt:coil", version.ref = "coil" }
+
+# DataStore
+datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+
+# Testing
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-junit" }
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso-core" }
 
+# Hilt
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hiltAndroid" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hiltAndroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hiltAndroid" }

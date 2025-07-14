@@ -1,12 +1,7 @@
 package com.codetaker.ammusic.core
 
 import android.app.Application
-import android.content.Context
-import androidx.multidex.MultiDex
+import dagger.hilt.android.HiltAndroidApp
 
-class MyApp: Application() {
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        MultiDex.install(this)
-    }
-}
+@HiltAndroidApp
+class MyApp : Application()

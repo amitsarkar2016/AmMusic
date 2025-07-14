@@ -1,34 +1,32 @@
 package com.codetaker.ammusic.services
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.media.MediaPlayer
 import android.os.Binder
-import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import androidx.core.app.NotificationCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 import com.codetaker.ammusic.R
-import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.models.Song
 
-class MusicService : Service() {
+@UnstableApi
+class MusicService : MediaSessionService() {
     private val binder = MusicBinder()
-    private var mediaPlayer: MediaPlayer? = null
-    private val CHANNEL_ID = "MusicServiceChannel"
-    private val handler = Handler(Looper.getMainLooper())
-    private var onUpdateProgress: ((Int) -> Unit)? = null
-    private var songQueue: List<Song> = listOf()
-    private var currentIndex: Int = 0
-    private var isShuffle = false
-    private var isRepeat = false
-    private var repeatMode: RepeatMode = RepeatMode.NONE
+    private var player: ExoPlayer? = null
+    private var mediaSession: MediaSession? = null
+    private var songQueue: List<Song> = emptyList()
 
+    // Callbacks
+    var onSongChanged: ((Song) -> Unit)? = null
+    var onPlayingChanged: ((Boolean) -> Unit)? = null
+    var onFavoriteChanged: ((String, Boolean) -> Unit)? = null
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -36,166 +34,149 @@ class MusicService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
-    }
 
-    override fun onBind(intent: Intent?): IBinder = binder
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundService()
-        return START_STICKY
-    }
-
-    override fun onUnbind(intent: Intent?): Boolean {
-        return false
-    }
-
-    private fun startForegroundService() {
-        val notification = createNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // Android 14
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(1, notification)
-        }
-
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val serviceChannel = NotificationChannel(
-                CHANNEL_ID,
-                "Music Service Channel",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(serviceChannel)
-        }
-    }
-
-    private fun createNotification(): Notification {
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Playing Music")
-            .setContentText("Your music is playing")
-            .setSmallIcon(R.drawable.logo)
+        // Explicitly set up the notification provider
+        val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId("am_music_playback")
+            .setChannelName(R.string.notification_channel_name)
             .build()
+        notificationProvider.setSmallIcon(R.drawable.ic_play)
+        setMediaNotificationProvider(notificationProvider)
+
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply { addListener(playerListener) }
+
+        mediaSession = MediaSession.Builder(this, player!!).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        return mediaSession
+    }
+
+    override fun onBind(intent: Intent?): IBinder? {
+        // For plain intents from our UI, return custom binder
+        if (intent?.action == null) return binder
+        // For MediaController / system connections, use MediaSessionService binder
+        return super.onBind(intent)
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            currentSong()?.let { onSongChanged?.invoke(it) }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            onPlayingChanged?.invoke(isPlaying)
+        }
     }
 
     fun setQueue(queue: List<Song>, startIndex: Int) {
         songQueue = queue
-        currentIndex = startIndex
-        playSong(queue[startIndex])
+        val mediaItems = queue.map { song ->
+            MediaItem.Builder()
+                .setUri(song.filePath)
+                .setMediaId(song.filePath)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(song.title)
+                        .setArtist(song.artist)
+                        .setAlbumTitle(song.album)
+                        .build()
+                )
+                .build()
+        }
+        player?.setMediaItems(mediaItems, startIndex, 0)
+        player?.prepare()
+        player?.play()
     }
 
-    fun playSong(song: Song) {
-        mediaPlayer?.release()
-        mediaPlayer = MediaPlayer().apply {
-            setDataSource(song.filePath)
-            prepare()
-            start()
-            setOnCompletionListener {
-                if (isRepeat && repeatMode == RepeatMode.ONE) {
-                    playSong(songQueue[currentIndex])
-                } else {
-                    nextSong()
-                }
-            }
-        }
-        startUpdatingSeekBar()
+    fun currentSong(): Song? {
+        val index = player?.currentMediaItemIndex ?: return null
+        return songQueue.getOrNull(index)
     }
+
+    fun isPlaying(): Boolean = player?.isPlaying ?: false
+    fun getCurrentPosition(): Long = player?.currentPosition ?: 0
+    fun getDuration(): Long = player?.duration ?: 0
 
     fun playPause(): Boolean {
-        mediaPlayer?.let {
+        player?.let {
             return if (it.isPlaying) {
-                it.pause()
-                false
+                it.pause(); false
             } else {
-                it.start()
-                startUpdatingSeekBar()
-                true
+                it.play(); true
             }
         }
         return false
     }
 
-    fun nextSong(onNext: ((song: Song) -> Unit)? = null) {
-        if (currentIndex < songQueue.size - 1) {
-            currentIndex++
-            playSong(songQueue[currentIndex])
-        } else {
-            currentIndex = 0
-            playSong(songQueue[currentIndex])
+    fun nextSong() {
+        player?.let {
+            if (it.hasNextMediaItem()) it.seekToNextMediaItem()
+            else it.seekTo(0, 0)
         }
-        onNext?.invoke(songQueue[currentIndex])
     }
 
-    fun previousSong(onPrevious: ((song: Song) -> Unit)? = null) {
-        if (currentIndex > 0) {
-            currentIndex--
-            playSong(songQueue[currentIndex])
-        } else {
-            currentIndex = songQueue.size - 1
-            playSong(songQueue[currentIndex])
-        }
-        onPrevious?.invoke(songQueue[currentIndex])
-    }
-
-    fun seekTo(position: Int) {
-        mediaPlayer?.seekTo(position)
-    }
-
-    fun setOnUpdateProgressListener(listener: (Int) -> Unit) {
-        onUpdateProgress = listener
-    }
-
-    private fun startUpdatingSeekBar() {
-        handler.postDelayed(object : Runnable {
-            override fun run() {
-                mediaPlayer?.let {
-                    onUpdateProgress?.invoke(it.currentPosition)
-                }
-                handler.postDelayed(this, 1000)
-            }
-        }, 1000)
-    }
-
-    fun isMusicPlaying(): Boolean {
-        return mediaPlayer?.isPlaying ?: false
-    }
-
-    fun currentSong(): Song? {
-        return if (songQueue.isNotEmpty()) songQueue[currentIndex] else null
-    }
-
-    fun shuffle() {
-        val shuffledQueue = songQueue.shuffled()
-        currentIndex = 0
-        playSong(shuffledQueue[currentIndex])
-    }
-
-    fun repeat(onRepeat: (repeatMode: RepeatMode) -> Unit) {
-        when (repeatMode) {
-            RepeatMode.NONE -> {
-                isRepeat = true
-                repeatMode = RepeatMode.ONE
-                onRepeat(RepeatMode.ONE)
-            }
-
-            RepeatMode.ONE -> {
-                isRepeat = true
-                repeatMode = RepeatMode.ALL
-                onRepeat(RepeatMode.ALL)
-            }
-
-            RepeatMode.ALL -> {
-                isRepeat = false
-                repeatMode = RepeatMode.NONE
-                onRepeat(RepeatMode.NONE)
+    fun previousSong() {
+        player?.let {
+            if ((it.currentPosition) > 3000) {
+                it.seekTo(0)
+            } else if (it.hasPreviousMediaItem()) {
+                it.seekToPreviousMediaItem()
+            } else {
+                it.seekTo((it.mediaItemCount - 1).coerceAtLeast(0), 0)
             }
         }
     }
 
-    fun toggleFavorite(onFavorite: (isFavorite: Boolean) -> Unit) {
-        songQueue[currentIndex].isFavorite = !songQueue[currentIndex].isFavorite
-        onFavorite(songQueue[currentIndex].isFavorite)
+    fun seekTo(position: Long) {
+        player?.seekTo(position)
+    }
+
+    fun toggleShuffle(): Boolean {
+        val newValue = !(player?.shuffleModeEnabled ?: false)
+        player?.shuffleModeEnabled = newValue
+        return newValue
+    }
+
+    fun cycleRepeatMode(): Int {
+        player?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+                else -> Player.REPEAT_MODE_OFF
+            }
+            return it.repeatMode
+        }
+        return Player.REPEAT_MODE_OFF
+    }
+
+    fun getRepeatMode(): Int = player?.repeatMode ?: Player.REPEAT_MODE_OFF
+    fun isShuffleEnabled(): Boolean = player?.shuffleModeEnabled ?: false
+
+    fun toggleFavorite(): Boolean {
+        val song = currentSong() ?: return false
+        song.isFavorite = !song.isFavorite
+        onFavoriteChanged?.invoke(song.filePath, song.isFavorite)
+        return song.isFavorite
+    }
+
+    override fun onDestroy() {
+        mediaSession?.run {
+            player.release()
+            release()
+        }
+        mediaSession = null
+        player = null
+        super.onDestroy()
     }
 }

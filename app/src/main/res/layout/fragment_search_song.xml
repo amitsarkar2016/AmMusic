@@ -4,10 +4,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     tools:context=".ui.searchsong.SearchSongFragment">
 
     <LinearLayout
-        android:id="@+id/linearLayout"
+        android:id="@+id/searchBar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@color/mainColor"
@@ -16,59 +17,83 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:id="@+id/backBtn"
+            android:layout_width="@dimen/_24sdp"
+            android:layout_height="@dimen/_24sdp"
+            android:contentDescription="Go back"
+            android:padding="@dimen/_2sdp"
             android:src="@drawable/ic_back"
-            android:textColor="@color/white"
-            android:textSize="@dimen/_15ssp"
             app:tint="@color/white" />
 
         <EditText
+            android:id="@+id/searchEditText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/_20sdp"
+            android:layout_marginHorizontal="@dimen/_12sdp"
             android:layout_weight="1"
             android:background="@android:color/transparent"
-            android:hint="Search Songs"
-            android:textColorHint="@color/textHintColor" />
+            android:hint="Search songs or artists..."
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:textColor="?attr/colorOnPrimary"
+            android:textColorHint="#B0FFFFFF"
+            android:textColorHighlight="#4DFFFFFF"
+            android:textCursorDrawable="@null"
+            android:textSize="@dimen/_13ssp"
+            tools:targetApi="q"
+            android:textSelectHandle="@null" />
 
         <ImageView
-            android:id="@+id/searchBtn"
+            android:id="@+id/clearBtn"
             android:layout_width="@dimen/_24sdp"
             android:layout_height="@dimen/_24sdp"
+            android:contentDescription="Clear search"
             android:padding="@dimen/_5sdp"
             android:src="@drawable/ic_cross"
+            android:visibility="gone"
             app:tint="@color/white" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/searchResultsRV"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/linearLayout3"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/linearLayout"
-        tools:listitem="@layout/item_search_history" />
+        app:layout_constraintTop_toBottomOf="@+id/searchBar"
+        tools:listitem="@layout/song_item" />
 
     <LinearLayout
-        android:id="@+id/linearLayout3"
-        android:layout_width="match_parent"
+        android:id="@+id/emptyState"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@color/textHintColor"
         android:gravity="center"
-        android:paddingVertical="@dimen/_8sdp"
-        app:layout_constraintBottom_toBottomOf="parent">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Clear History" />
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/searchBar">
 
         <ImageView
-            android:layout_width="@dimen/_15sdp"
-            android:layout_height="@dimen/_16sdp"
-            android:layout_marginStart="@dimen/_5sdp"
-            android:src="@drawable/ic_delete" />
+            android:layout_width="@dimen/_60sdp"
+            android:layout_height="@dimen/_60sdp"
+            android:alpha="0.3"
+            android:contentDescription="No results"
+            android:src="@drawable/ic_search"
+            app:tint="@color/darkerGray" />
+
+        <TextView
+            android:id="@+id/emptyStateText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/_12sdp"
+            android:text="Search for your favorite songs"
+            android:textColor="@color/darkerGray"
+            android:textSize="@dimen/_13ssp" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

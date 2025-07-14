@@ -1,10 +1,14 @@
 package com.codetaker.ammusic.ui.home
 
+import android.net.Uri
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import coil.transform.RoundedCornersTransformation
+import com.codetaker.ammusic.R
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.databinding.SongItemBinding
 
@@ -21,7 +25,6 @@ class SongListAdapter(
             override fun areContentsTheSame(oldItem: Song, newItem: Song): Boolean {
                 return oldItem == newItem
             }
-
         }
     }
 
@@ -42,6 +45,15 @@ class SongListAdapter(
         fun bind(item: Song) {
             binding.songName.text = item.title
             binding.albumName.text = item.artist
+
+            // Load album art with Coil
+            binding.companyImage.load(Uri.parse(item.albumArtPath)) {
+                crossfade(true)
+                placeholder(R.drawable.logo)
+                error(R.drawable.logo)
+                transformations(RoundedCornersTransformation(16f))
+            }
+
             binding.root.setOnClickListener {
                 songListCallBack.onClick(item)
             }

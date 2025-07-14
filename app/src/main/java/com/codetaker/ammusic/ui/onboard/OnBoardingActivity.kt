@@ -9,25 +9,40 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.databinding.ActivityOnBoardingBinding
 import com.codetaker.ammusic.ui.main.MainActivity
-import com.codetaker.ammusic.utils.SharePrefManager
+import com.codetaker.ammusic.utils.PreferencesManager
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-
+@AndroidEntryPoint
 class OnBoardingActivity : AppCompatActivity() {
     private lateinit var binding: ActivityOnBoardingBinding
-    private val TAG = "OnBoardingActivity"
-    private val PERMISSION_REQUEST_CODE = 100
-    private val permissions = arrayOf(
+
+    @Inject
+    lateinit var preferencesManager: PreferencesManager
+
+    private val permissions = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
+            add(Manifest.permission.READ_MEDIA_AUDIO)
+            add(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
+            add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-    )
-    private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-            if (permissions.all { it.value }) {
+    }.toTypedArray()
+
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            // Navigate even if notification permission is denied (non-critical)
+            val storageGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissions[Manifest.permission.READ_MEDIA_AUDIO] == true
+            } else {
+                permissions[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+            }
+            if (storageGranted) {
                 navigateToHome()
             }
         }
@@ -45,11 +60,12 @@ class OnBoardingActivity : AppCompatActivity() {
         binding.btnGetStarted.setOnClickListener {
             requestPermissionLauncher.launch(permissions)
         }
-
     }
 
     private fun navigateToHome() {
-        SharePrefManager.getPrefInstance(this).setOnBoardingStatus(true)
+        lifecycleScope.launch {
+            preferencesManager.setOnboardingDone(true)
+        }
         startActivity(Intent(this, MainActivity::class.java))
         finishAffinity()
     }

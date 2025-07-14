@@ -1,57 +1,35 @@
 package com.codetaker.ammusic.ui.home
 
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.os.Bundle
-import android.os.IBinder
-import androidx.fragment.app.Fragment
 import android.view.View
 import android.widget.SeekBar
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.databinding.FragmentHomeBinding
-import com.codetaker.ammusic.data.local.db.AppDatabase
+import com.codetaker.ammusic.extensions.replaceFragment
 import com.codetaker.ammusic.extensions.replaceFragmentIfNeeded
 import com.codetaker.ammusic.models.Song
-import com.codetaker.ammusic.data.repositories.SongsRepository
-import com.codetaker.ammusic.services.MusicService
+import com.codetaker.ammusic.ui.player.PlayerViewModel
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
-import com.codetaker.ammusic.utils.ViewModelFactory
-import kotlinx.coroutines.delay
+import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private lateinit var songListAdapter: SongListAdapter
-    private var musicService: MusicService? = null
-    private var isBound = false
 
-    private val viewModel: HomeViewModel by viewModels {
-        val appDatabase = AppDatabase.getDatabase(requireActivity().application)
-        val repository = SongsRepository(requireActivity().application, appDatabase)
-        ViewModelFactory(HomeViewModel::class.java) { HomeViewModel(repository) }
-    }
-
-    private val serviceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val binder = service as MusicService.MusicBinder
-            musicService = binder.getService()
-            isBound = true
-            musicService?.setOnUpdateProgressListener { progress ->
-                _binding?.seekBar?.progress = progress
-            }
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            isBound = false
-            musicService = null
-        }
-    }
+    private val viewModel: HomeViewModel by viewModels()
+    private val playerViewModel: PlayerViewModel by activityViewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -60,110 +38,124 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         songListAdapter = SongListAdapter(this)
         binding.songsRV.adapter = songListAdapter
 
-        viewModelHandle()
-
-        Intent(requireContext(), MusicService::class.java).also { intent ->
-            requireActivity().startService(intent) // Start the service
-            requireActivity().bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-        }
-
+        observeState()
         clickListeners()
 
         binding.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && isBound) {
-                    musicService?.seekTo(progress)
+                if (fromUser) playerViewModel.seekTo(progress.toLong())
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun observeState() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.songsList.collect { songs ->
+                        songListAdapter.submitList(songs)
+                        binding.emptyState.isVisible = songs.isEmpty() && !viewModel.isLoading.value
+                        binding.songsRV.isVisible = songs.isNotEmpty()
+                    }
+                }
+                launch {
+                    viewModel.isLoading.collect { loading ->
+                        binding.loadingBar.isVisible = loading
+                        if (loading) binding.emptyState.isVisible = false
+                    }
+                }
+                launch {
+                    playerViewModel.currentSong.collect { song ->
+                        if (song != null) {
+                            binding.songName.text = song.title
+                            binding.songArtist.text = song.artist
+                            binding.musicPlayLL.isVisible = true
+                        }
+                    }
+                }
+                launch {
+                    playerViewModel.isPlaying.collect { playing ->
+                        binding.playPauseBtn.setImageResource(
+                            if (playing) R.drawable.ic_pause_button else R.drawable.ic_play_button
+                        )
+                        if (playerViewModel.currentSong.value != null) {
+                            binding.musicPlayLL.isVisible = true
+                        }
+                    }
+                }
+                launch {
+                    playerViewModel.progress.collect { progress ->
+                        binding.seekBar.progress = progress.toInt()
+                    }
+                }
+                launch {
+                    playerViewModel.duration.collect { duration ->
+                        if (duration > 0) binding.seekBar.max = duration.toInt()
+                    }
                 }
             }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {
-                // Do nothing
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                // Do nothing
-            }
-        })
+        }
     }
 
     private fun clickListeners() {
         binding.playPauseBtn.setOnClickListener {
-            if (isBound) {
-                if (musicService?.playPause() == true) {
-                    binding.playPauseBtn.setImageResource(R.drawable.ic_pause_button)
-                } else {
-                    binding.playPauseBtn.setImageResource(R.drawable.ic_play_button)
-                }
-            }
+            playerViewModel.playPause()
         }
         binding.nextBtn.setOnClickListener {
-            if (isBound) {
-                musicService?.nextSong { song ->
-                    showMusicPlayer(song)
-                }
-            }
+            playerViewModel.next()
         }
         binding.musicPlayLL.setOnClickListener {
             replaceFragmentIfNeeded(PlaySongFragment(), R.id.mainContainer)
         }
 
+        binding.searchBtn.setOnClickListener {
+            val searchFragment = SearchSongFragment().apply {
+                onSongSelected = { songs, index ->
+                    playerViewModel.setQueue(songs, index)
+                }
+            }
+            replaceFragment(searchFragment, R.id.mainContainer, true)
+        }
+
+        binding.sortBtn.setOnClickListener {
+            showSortDialog()
+        }
+
         binding.swipeRefresh.setOnRefreshListener {
-            viewModel.getSongs()
+            viewModel.refreshSongs()
             binding.swipeRefresh.isRefreshing = false
         }
-
     }
 
-    private fun viewModelHandle() {
-        viewModel.songsList.observe(viewLifecycleOwner) { songs ->
-            songListAdapter.submitList(songs)
-        }
+    private fun showSortDialog() {
+        val sortOptions = arrayOf(
+            "Title (A-Z)",
+            "Artist (A-Z)",
+            "Date Added (Newest)",
+            "Favorites Only"
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle("Sort Songs")
+            .setItems(sortOptions) { _, which ->
+                when (which) {
+                    0 -> viewModel.setSortOrder("title")
+                    1 -> viewModel.setSortOrder("artist")
+                    2 -> viewModel.setSortOrder("date")
+                    3 -> viewModel.setSortOrder("favorites")
+                }
+            }
+            .show()
     }
 
     override fun onClick(song: Song) {
-        viewModel.setCurrentPosition(songListAdapter.currentList.indexOf(song))
-        if (isBound) {
-            musicService?.setQueue(
-                songListAdapter.currentList, songListAdapter.currentList.indexOf(song)
-            )
-            showMusicPlayer(song)
-        }
-    }
-
-    private fun showMusicPlayer(song: Song) {
-        binding.songName.text = song.title
-        binding.songArtist.text = song.artist
-        binding.musicPlayLL.isVisible = true
-        binding.playPauseBtn.setImageResource(R.drawable.ic_pause_button)
-    }
-
-    private fun updateUI() {
-        if (musicService?.isMusicPlaying() == true) {
-            val currentSong = musicService?.currentSong()
-            currentSong?.let { showMusicPlayer(it) }
-            binding.playPauseBtn.setImageResource(R.drawable.ic_pause_button)
-        } else {
-            binding.playPauseBtn.setImageResource(R.drawable.ic_play_button)
-        }
-        binding.musicPlayLL.isVisible = musicService?.isMusicPlaying() == true
-    }
-
-    override fun onResume() {
-        super.onResume()
-        lifecycleScope.launch {
-            delay(100)
-            if (isBound) {
-                updateUI()
-            }
-        }
+        playerViewModel.setQueue(songListAdapter.currentList, songListAdapter.currentList.indexOf(song))
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-        if (isBound) {
-            requireActivity().unbindService(serviceConnection)
-            isBound = false
-        }
     }
 }

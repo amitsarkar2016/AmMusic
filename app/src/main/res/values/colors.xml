@@ -1,23 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<!--    <color name="mainColor">#2196F3</color>-->
-<!--    <color name="secondColor">#03A9F4</color>-->
-
-<!--    <color name="mainColor">#FE80AB</color>-->
-<!--    <color name="secondColor">#FE5890</color>-->
-
     <color name="mainColor">#4488FF</color>
     <color name="secondColor">#80AEFE</color>
 
-    <color name="purple200">#FFBB86FC</color>
-    <color name="statusColor">@color/secondColor</color>
-    <color name="teal200">#FF03DAC5</color>
-    <color name="teal700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="statusColor">#4488FF</color>
+    <color name="black">#212121</color>
+    <color name="white">#FFFFFF</color>
+    <color name="realWhite">#FFFFFF</color>
     <color name="shadowColor">#ACACAC</color>
-    <color name="darkerGray">#aaa</color>
-    <color name="stockColor">#e6e6e6</color>
+    <color name="darkerGray">#757575</color>
+    <color name="stockColor">#F5F5F5</color>
     <color name="backgroundColor">#FFFFFF</color>
-    <color name="textHintColor">#ECECEC</color>
+    <color name="textHintColor">#BDBDBD</color>
 </resources>

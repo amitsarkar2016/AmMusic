@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mainColor">#4488FF</color>
+    <color name="secondColor">#80AEFE</color>
+    <color name="statusColor">#121212</color>
+
+    <color name="black">#212121</color>
+    <color name="white">#FFFFFF</color>
+    <color name="realWhite">#FFFFFF</color>
+
+    <color name="backgroundColor">#121212</color>
+    <color name="shadowColor">#000000</color>
+    <color name="darkerGray">#888888</color>
+    <color name="stockColor">#2A2A2A</color>
+    <color name="textHintColor">#444444</color>
+</resources>

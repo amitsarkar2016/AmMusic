@@ -18,6 +18,10 @@ import com.codetaker.ammusic.models.Song
 
 @UnstableApi
 class MusicService : MediaSessionService() {
+    companion object {
+        const val ACTION_LOCAL_BIND = "com.codetaker.ammusic.action.LOCAL_BIND"
+    }
+
     private val binder = MusicBinder()
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -27,6 +31,8 @@ class MusicService : MediaSessionService() {
     var onSongChanged: ((Song) -> Unit)? = null
     var onPlayingChanged: ((Boolean) -> Unit)? = null
     var onFavoriteChanged: ((String, Boolean) -> Unit)? = null
+    var onRepeatModeChanged: ((Int) -> Unit)? = null
+    var onShuffleModeChanged: ((Boolean) -> Unit)? = null
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -43,7 +49,7 @@ class MusicService : MediaSessionService() {
         notificationProvider.setSmallIcon(R.drawable.ic_play)
         setMediaNotificationProvider(notificationProvider)
 
-        player = ExoPlayer.Builder(this)
+        val exoPlayer = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -55,7 +61,8 @@ class MusicService : MediaSessionService() {
             .build()
             .apply { addListener(playerListener) }
 
-        mediaSession = MediaSession.Builder(this, player!!).build()
+        player = exoPlayer
+        mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -63,9 +70,7 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onBind(intent: Intent?): IBinder? {
-        // For plain intents from our UI, return custom binder
-        if (intent?.action == null) return binder
-        // For MediaController / system connections, use MediaSessionService binder
+        if (intent?.action == ACTION_LOCAL_BIND) return binder
         return super.onBind(intent)
     }
 
@@ -77,11 +82,21 @@ class MusicService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             onPlayingChanged?.invoke(isPlaying)
         }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            onRepeatModeChanged?.invoke(repeatMode)
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            onShuffleModeChanged?.invoke(shuffleModeEnabled)
+        }
     }
 
     fun setQueue(queue: List<Song>, startIndex: Int) {
-        songQueue = queue
-        val mediaItems = queue.map { song ->
+        if (queue.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, queue.lastIndex)
+        songQueue = queue.map { it.copy() }
+        val mediaItems = songQueue.map { song ->
             MediaItem.Builder()
                 .setUri(song.filePath)
                 .setMediaId(song.filePath)
@@ -94,7 +109,7 @@ class MusicService : MediaSessionService() {
                 )
                 .build()
         }
-        player?.setMediaItems(mediaItems, startIndex, 0)
+        player?.setMediaItems(mediaItems, safeIndex, 0)
         player?.prepare()
         player?.play()
     }
@@ -105,8 +120,8 @@ class MusicService : MediaSessionService() {
     }
 
     fun isPlaying(): Boolean = player?.isPlaying ?: false
-    fun getCurrentPosition(): Long = player?.currentPosition ?: 0
-    fun getDuration(): Long = player?.duration ?: 0
+    fun getCurrentPosition(): Long = (player?.currentPosition ?: 0L).coerceAtLeast(0L)
+    fun getDuration(): Long = (player?.duration ?: 0L).takeIf { it > 0L } ?: 0L
 
     fun playPause(): Boolean {
         player?.let {
@@ -122,24 +137,24 @@ class MusicService : MediaSessionService() {
     fun nextSong() {
         player?.let {
             if (it.hasNextMediaItem()) it.seekToNextMediaItem()
-            else it.seekTo(0, 0)
+            else if (it.mediaItemCount > 0) it.seekTo(0, 0)
         }
     }
 
     fun previousSong() {
         player?.let {
-            if ((it.currentPosition) > 3000) {
+            if (it.currentPosition > 3000) {
                 it.seekTo(0)
             } else if (it.hasPreviousMediaItem()) {
                 it.seekToPreviousMediaItem()
-            } else {
+            } else if (it.mediaItemCount > 0) {
                 it.seekTo((it.mediaItemCount - 1).coerceAtLeast(0), 0)
             }
         }
     }
 
     fun seekTo(position: Long) {
-        player?.seekTo(position)
+        player?.seekTo(position.coerceAtLeast(0L))
     }
 
     fun toggleShuffle(): Boolean {
@@ -171,6 +186,12 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        onSongChanged = null
+        onPlayingChanged = null
+        onFavoriteChanged = null
+        onRepeatModeChanged = null
+        onShuffleModeChanged = null
+        player?.removeListener(playerListener)
         mediaSession?.run {
             player.release()
             release()

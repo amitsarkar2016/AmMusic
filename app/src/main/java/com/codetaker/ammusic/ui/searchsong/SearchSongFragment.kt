@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +16,7 @@ import com.codetaker.ammusic.databinding.FragmentSearchSongBinding
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.ui.home.SongListAdapter
 import com.codetaker.ammusic.ui.home.SongListCallBack
+import com.codetaker.ammusic.ui.player.PlayerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -24,9 +26,8 @@ class SearchSongFragment : Fragment(R.layout.fragment_search_song), SongListCall
     private val binding get() = _binding!!
 
     private val viewModel: SearchSongViewModel by viewModels()
+    private val playerViewModel: PlayerViewModel by activityViewModels()
     private lateinit var searchAdapter: SongListAdapter
-
-    var onSongSelected: ((List<Song>, Int) -> Unit)? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -69,16 +70,16 @@ class SearchSongFragment : Fragment(R.layout.fragment_search_song), SongListCall
     private fun observeResults() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.searchResults.collect { results ->
-                    searchAdapter.submitList(results)
+                viewModel.uiState.collect { state ->
+                    searchAdapter.submitList(state.results)
 
-                    val queryIsEmpty = viewModel.searchQuery.value.isBlank()
-                    binding.emptyState.isVisible = results.isEmpty()
-                    binding.searchResultsRV.isVisible = results.isNotEmpty()
+                    val queryIsEmpty = state.query.isBlank()
+                    binding.emptyState.isVisible = state.results.isEmpty()
+                    binding.searchResultsRV.isVisible = state.results.isNotEmpty()
 
                     if (queryIsEmpty) {
                         binding.emptyStateText.text = getString(R.string.search_hint)
-                    } else if (results.isEmpty()) {
+                    } else if (state.results.isEmpty()) {
                         binding.emptyStateText.text = getString(R.string.no_results_found)
                     }
                 }
@@ -87,8 +88,11 @@ class SearchSongFragment : Fragment(R.layout.fragment_search_song), SongListCall
     }
 
     override fun onClick(song: Song) {
-        val index = searchAdapter.currentList.indexOf(song)
-        onSongSelected?.invoke(searchAdapter.currentList, index)
+        val list = searchAdapter.currentList
+        val index = list.indexOf(song)
+        if (index >= 0) {
+            playerViewModel.setQueue(list, index)
+        }
     }
 
     override fun onDestroyView() {

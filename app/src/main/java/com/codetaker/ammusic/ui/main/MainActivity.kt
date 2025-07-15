@@ -54,13 +54,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Bind to MusicService — single connection shared via PlayerViewModel
-        Intent(this, MusicService::class.java).also { intent ->
-            startService(intent)
-            bindService(intent, serviceConnection, BIND_AUTO_CREATE)
+        val serviceIntent = Intent(this, MusicService::class.java)
+        startService(serviceIntent)
+        val bindIntent = Intent(this, MusicService::class.java).apply {
+            action = MusicService.ACTION_LOCAL_BIND
         }
+        bindService(bindIntent, serviceConnection, BIND_AUTO_CREATE)
     }
 
     override fun onDestroy() {
+        playerViewModel.clearService()
         if (isBound) {
             unbindService(serviceConnection)
             isBound = false

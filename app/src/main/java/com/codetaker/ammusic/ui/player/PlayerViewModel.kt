@@ -7,6 +7,7 @@ import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.data.repositories.SongsRepository
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.services.MusicService
+import com.codetaker.ammusic.utils.PreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,6 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val repository: SongsRepository,
+    private val preferencesManager: PreferencesManager,
 ) : ViewModel() {
 
     private var musicService: MusicService? = null
@@ -47,11 +49,16 @@ class PlayerViewModel @Inject constructor(
     val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
 
     fun setService(service: MusicService) {
+        clearService()
         musicService = service
         service.onSongChanged = { song ->
             _currentSong.value = song
             _isFavorite.value = song.isFavorite
-            _duration.value = 0 // will be updated by progress polling
+            _duration.value = song.duration.coerceAtLeast(0L)
+            _progress.value = 0L
+            viewModelScope.launch {
+                preferencesManager.setLastPlayedPath(song.filePath)
+            }
         }
         service.onPlayingChanged = { playing ->
             _isPlaying.value = playing
@@ -61,17 +68,36 @@ class PlayerViewModel @Inject constructor(
                 repository.updateFavoriteStatus(filePath, isFav)
             }
         }
-        // Restore state if service already has a song playing
-        service.currentSong()?.let {
-            _currentSong.value = it
-            _isFavorite.value = it.isFavorite
+        service.onRepeatModeChanged = { mode ->
+            _repeatMode.value = mapRepeatMode(mode)
+        }
+        service.onShuffleModeChanged = { enabled ->
+            _isShuffleOn.value = enabled
+        }
+
+        // Restore full state if service already has a song/session active
+        service.currentSong()?.let { song ->
+            _currentSong.value = song
+            _isFavorite.value = song.isFavorite
+            _duration.value = service.getDuration().takeIf { it > 0L } ?: song.duration.coerceAtLeast(0L)
+            _progress.value = service.getCurrentPosition()
         }
         _isPlaying.value = service.isPlaying()
+        _repeatMode.value = mapRepeatMode(service.getRepeatMode())
+        _isShuffleOn.value = service.isShuffleEnabled()
         startProgressPolling()
     }
 
     fun clearService() {
         progressJob?.cancel()
+        progressJob = null
+        musicService?.apply {
+            onSongChanged = null
+            onPlayingChanged = null
+            onFavoriteChanged = null
+            onRepeatModeChanged = null
+            onShuffleModeChanged = null
+        }
         musicService = null
     }
 
@@ -80,9 +106,11 @@ class PlayerViewModel @Inject constructor(
         progressJob = viewModelScope.launch {
             while (isActive) {
                 musicService?.let { service ->
-                    _progress.value = service.getCurrentPosition()
-                    val dur = service.getDuration()
-                    if (dur > 0) _duration.value = dur
+                    if (service.isPlaying()) {
+                        _progress.value = service.getCurrentPosition()
+                        val dur = service.getDuration()
+                        if (dur > 0L) _duration.value = dur
+                    }
                 }
                 delay(500)
             }
@@ -107,7 +135,9 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun seekTo(position: Long) {
-        musicService?.seekTo(position)
+        val clamped = position.coerceAtLeast(0L)
+        musicService?.seekTo(clamped)
+        _progress.value = clamped
     }
 
     fun shuffle() {
@@ -117,11 +147,7 @@ class PlayerViewModel @Inject constructor(
 
     fun repeat() {
         val mode = musicService?.cycleRepeatMode() ?: return
-        _repeatMode.value = when (mode) {
-            Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-            Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-            else -> RepeatMode.NONE
-        }
+        _repeatMode.value = mapRepeatMode(mode)
     }
 
     fun toggleFavorite() {
@@ -129,11 +155,17 @@ class PlayerViewModel @Inject constructor(
         _isFavorite.value = favState
     }
 
+    private fun mapRepeatMode(mode: Int): RepeatMode = when (mode) {
+        Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+        Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+        else -> RepeatMode.NONE
+    }
+
     val isServiceBound: Boolean
         get() = musicService != null
 
     override fun onCleared() {
         super.onCleared()
-        progressJob?.cancel()
+        clearService()
     }
 }

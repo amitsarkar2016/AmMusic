@@ -1,9 +1,15 @@
 package com.codetaker.ammusic.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.SeekBar
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -27,9 +33,30 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private lateinit var songListAdapter: SongListAdapter
+    private var isUserSeeking = false
 
     private val viewModel: HomeViewModel by viewModels()
     private val playerViewModel: PlayerViewModel by activityViewModels()
+
+    private val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private val requestAudioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                viewModel.refreshSongs()
+            } else {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.permission_audio_required),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -38,6 +65,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         songListAdapter = SongListAdapter(this)
         binding.songsRV.adapter = songListAdapter
 
+        ensureAudioPermission()
         observeState()
         clickListeners()
 
@@ -46,9 +74,22 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                 if (fromUser) playerViewModel.seekTo(progress.toLong())
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = false
+            }
         })
+    }
+
+    private fun ensureAudioPermission() {
+        if (ContextCompat.checkSelfPermission(requireContext(), audioPermission)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestAudioPermissionLauncher.launch(audioPermission)
+        }
     }
 
     private fun observeState() {
@@ -63,16 +104,17 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                 }
                 launch {
                     viewModel.isLoading.collect { loading ->
-                        binding.loadingBar.isVisible = loading
+                        binding.swipeRefresh.isRefreshing = loading
+                        binding.loadingBar.isVisible = loading && songListAdapter.currentList.isEmpty()
                         if (loading) binding.emptyState.isVisible = false
                     }
                 }
                 launch {
                     playerViewModel.currentSong.collect { song ->
+                        binding.musicPlayLL.isVisible = song != null
                         if (song != null) {
                             binding.songName.text = song.title
                             binding.songArtist.text = song.artist
-                            binding.musicPlayLL.isVisible = true
                         }
                     }
                 }
@@ -81,14 +123,13 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         binding.playPauseBtn.setImageResource(
                             if (playing) R.drawable.ic_pause_button else R.drawable.ic_play_button
                         )
-                        if (playerViewModel.currentSong.value != null) {
-                            binding.musicPlayLL.isVisible = true
-                        }
                     }
                 }
                 launch {
                     playerViewModel.progress.collect { progress ->
-                        binding.seekBar.progress = progress.toInt()
+                        if (!isUserSeeking) {
+                            binding.seekBar.progress = progress.coerceAtLeast(0L).toInt()
+                        }
                     }
                 }
                 launch {
@@ -112,12 +153,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         }
 
         binding.searchBtn.setOnClickListener {
-            val searchFragment = SearchSongFragment().apply {
-                onSongSelected = { songs, index ->
-                    playerViewModel.setQueue(songs, index)
-                }
-            }
-            replaceFragment(searchFragment, R.id.mainContainer, true)
+            replaceFragment(SearchSongFragment(), R.id.mainContainer, true)
         }
 
         binding.sortBtn.setOnClickListener {
@@ -125,8 +161,14 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         }
 
         binding.swipeRefresh.setOnRefreshListener {
-            viewModel.refreshSongs()
-            binding.swipeRefresh.isRefreshing = false
+            if (ContextCompat.checkSelfPermission(requireContext(), audioPermission)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                viewModel.refreshSongs()
+            } else {
+                binding.swipeRefresh.isRefreshing = false
+                requestAudioPermissionLauncher.launch(audioPermission)
+            }
         }
     }
 
@@ -151,7 +193,11 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     }
 
     override fun onClick(song: Song) {
-        playerViewModel.setQueue(songListAdapter.currentList, songListAdapter.currentList.indexOf(song))
+        val list = songListAdapter.currentList
+        val index = list.indexOf(song)
+        if (index >= 0) {
+            playerViewModel.setQueue(list, index)
+        }
     }
 
     override fun onDestroyView() {

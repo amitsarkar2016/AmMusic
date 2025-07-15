@@ -16,26 +16,32 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+data class SearchUiState(
+    val query: String = "",
+    val results: List<Song> = emptyList(),
+)
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SearchSongViewModel @Inject constructor(
     private val repository: SongsRepository,
 ) : ViewModel() {
 
-    val searchQuery = MutableStateFlow("")
+    private val searchQuery = MutableStateFlow("")
 
-    val searchResults: StateFlow<List<Song>> = searchQuery
+    val uiState: StateFlow<SearchUiState> = searchQuery
         .debounce(300)
         .flatMapLatest { query ->
             flow {
-                if (query.isBlank()) {
-                    emit(emptyList())
+                val results = if (query.isBlank()) {
+                    emptyList()
                 } else {
-                    emit(repository.searchSongs(query))
+                    repository.searchSongs(query.trim())
                 }
+                emit(SearchUiState(query = query, results = results))
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Lazily, SearchUiState())
 
     fun onSearchQueryChanged(query: String) {
         searchQuery.value = query

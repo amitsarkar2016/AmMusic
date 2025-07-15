@@ -2,6 +2,7 @@ package com.codetaker.ammusic.data.repositories
 
 import android.app.Application
 import android.provider.MediaStore
+import androidx.room.withTransaction
 import com.codetaker.ammusic.data.local.db.AppDatabase
 import com.codetaker.ammusic.models.Song
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +24,7 @@ class SongsRepository @Inject constructor(
     private val appDatabase: AppDatabase,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncMutex = Mutex()
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
@@ -32,14 +36,36 @@ class SongsRepository @Inject constructor(
 
     fun loadSongs() {
         scope.launch {
-            _isScanning.value = true
-            val songs = fetchSongsFromMediaStore()
-            appDatabase.songDao().insertAll(songs)
-            _isScanning.value = false
+            syncSongs(replaceAll = false)
         }
     }
 
-    private fun fetchSongsFromMediaStore(): List<Song> {
+    fun refreshSongs() {
+        scope.launch {
+            syncSongs(replaceAll = true)
+        }
+    }
+
+    private suspend fun syncSongs(replaceAll: Boolean) {
+        syncMutex.withLock {
+            _isScanning.value = true
+            try {
+                val dao = appDatabase.songDao()
+                val favoritePaths = dao.getFavoriteFilePaths().toHashSet()
+                val songs = fetchSongsFromMediaStore(favoritePaths)
+                appDatabase.withTransaction {
+                    if (replaceAll) {
+                        dao.deleteAll()
+                    }
+                    dao.insertAll(songs)
+                }
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    private fun fetchSongsFromMediaStore(favoritePaths: Set<String>): List<Song> {
         val projection = arrayOf(
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -54,9 +80,14 @@ class SongsRepository @Inject constructor(
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val cursor = context.contentResolver.query(uri, projection, selection, null, sortOrder)
+        val cursor = try {
+            context.contentResolver.query(uri, projection, selection, null, sortOrder)
+        } catch (_: SecurityException) {
+            return emptyList()
+        }
 
         val songs = mutableListOf<Song>()
+        val supportedExtensions = listOf(".mp3", ".m4a", ".flac", ".wav", ".ogg", ".aac")
         cursor?.use { c ->
             val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -67,33 +98,26 @@ class SongsRepository @Inject constructor(
             val dateAddedCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
 
             while (c.moveToNext()) {
-                val data = c.getString(dataCol)
-                val supportedExtensions = listOf(".mp3", ".m4a", ".flac", ".wav", ".ogg", ".aac")
+                val data = c.getString(dataCol) ?: continue
                 if (supportedExtensions.any { data.endsWith(it, ignoreCase = true) }) {
                     val albumId = c.getLong(albumIdCol)
                     songs.add(
                         Song(
-                            title = c.getString(titleCol),
-                            artist = c.getString(artistCol),
-                            album = c.getString(albumCol),
+                            title = c.getString(titleCol).orEmpty(),
+                            artist = c.getString(artistCol).orEmpty(),
+                            album = c.getString(albumCol).orEmpty(),
                             duration = c.getLong(durationCol),
                             dateAdded = c.getLong(dateAddedCol),
                             albumId = albumId,
                             albumArtPath = "content://media/external/audio/albumart/$albumId",
                             filePath = data,
+                            isFavorite = data in favoritePaths,
                         )
                     )
                 }
             }
         }
         return songs
-    }
-
-    fun refreshSongs() {
-        scope.launch {
-            appDatabase.songDao().deleteAll()
-            loadSongs()
-        }
     }
 
     suspend fun searchSongs(query: String): List<Song> {

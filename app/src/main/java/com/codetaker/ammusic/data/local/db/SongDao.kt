@@ -21,6 +21,9 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE isFavorite = 1")
     fun getFavoriteSongs(): Flow<List<Song>>
 
+    @Query("SELECT filePath FROM songs WHERE isFavorite = 1")
+    suspend fun getFavoriteFilePaths(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(songs: List<Song>)
 

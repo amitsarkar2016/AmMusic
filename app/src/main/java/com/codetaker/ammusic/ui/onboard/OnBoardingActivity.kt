@@ -65,8 +65,8 @@ class OnBoardingActivity : AppCompatActivity() {
     private fun navigateToHome() {
         lifecycleScope.launch {
             preferencesManager.setOnboardingDone(true)
+            startActivity(Intent(this@OnBoardingActivity, MainActivity::class.java))
+            finishAffinity()
         }
-        startActivity(Intent(this, MainActivity::class.java))
-        finishAffinity()
     }
 }

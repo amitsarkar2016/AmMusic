@@ -4,4 +4,9 @@
     <string name="no_results_found">No songs found</string>
     <string name="no_songs_available">No songs available.\nGrant storage permission and add music to your device.</string>
     <string name="notification_channel_name">Music Playback</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="share_song">Share Song</string>
+    <string name="share_file_missing">Audio file could not be found</string>
+    <string name="share_failed">Unable to share this song</string>
+    <string name="permission_audio_required">Audio permission is required to load your music library</string>
 </resources>

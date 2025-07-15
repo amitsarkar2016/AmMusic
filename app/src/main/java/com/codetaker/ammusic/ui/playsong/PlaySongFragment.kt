@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -20,11 +21,13 @@ import com.codetaker.ammusic.ui.player.PlayerViewModel
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.io.File
 
 @AndroidEntryPoint
 class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
     private var _binding: FragmentPlaySongBinding? = null
     private val binding get() = _binding!!
+    private var isUserSeeking = false
 
     private val playerViewModel: PlayerViewModel by activityViewModels()
 
@@ -37,11 +40,19 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
 
         binding.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) playerViewModel.seekTo(progress.toLong())
+                if (fromUser) {
+                    binding.currentDuration.text = formatTime(progress.toLong())
+                }
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                seekBar?.let { playerViewModel.seekTo(it.progress.toLong()) }
+                isUserSeeking = false
+            }
         })
     }
 
@@ -54,7 +65,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                         binding.songName.text = song.title
                         binding.songArtist.text = song.artist
                         binding.finalDuration.text = formatTime(song.duration)
-                        binding.seekBar.max = song.duration.toInt()
+                        binding.seekBar.max = song.duration.coerceAtLeast(0L).toInt()
                         binding.albumArt.load(Uri.parse(song.albumArtPath)) {
                             crossfade(true)
                             placeholder(R.drawable.logo)
@@ -72,8 +83,11 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                 }
                 launch {
                     playerViewModel.progress.collect { progress ->
-                        binding.seekBar.progress = progress.toInt()
-                        binding.currentDuration.text = formatTime(progress)
+                        if (!isUserSeeking) {
+                            val safeProgress = progress.coerceAtLeast(0L)
+                            binding.seekBar.progress = safeProgress.toInt()
+                            binding.currentDuration.text = formatTime(safeProgress)
+                        }
                     }
                 }
                 launch {
@@ -125,15 +139,36 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         }
         binding.shareBtn.setOnClickListener {
             playerViewModel.currentSong.value?.let { song ->
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "audio/*"
-                    putExtra(Intent.EXTRA_SUBJECT, song.title)
-                    putExtra(Intent.EXTRA_TEXT, "${song.title} by ${song.artist}")
-                    val fileUri = Uri.parse(song.filePath)
-                    putExtra(Intent.EXTRA_STREAM, fileUri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val audioFile = File(song.filePath)
+                if (!audioFile.exists()) {
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.share_file_missing),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
                 }
-                startActivity(Intent.createChooser(shareIntent, "Share Song"))
+                runCatching {
+                    val fileUri = FileProvider.getUriForFile(
+                        requireContext(),
+                        "${requireContext().packageName}.fileprovider",
+                        audioFile
+                    )
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "audio/*"
+                        putExtra(Intent.EXTRA_SUBJECT, song.title)
+                        putExtra(Intent.EXTRA_TEXT, "${song.title} by ${song.artist}")
+                        putExtra(Intent.EXTRA_STREAM, fileUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(shareIntent, getString(R.string.share_song)))
+                }.onFailure {
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.share_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }

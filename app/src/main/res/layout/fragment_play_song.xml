@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="Now Playing"
+            android:text="@string/now_playing"
             android:textColor="@color/white"
             android:textSize="@dimen/_15ssp" />
 
@@ -45,167 +45,189 @@
             app:tint="@color/white" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/albumArt"
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_250sdp"
-        android:layout_marginHorizontal="@dimen/_20sdp"
-        android:contentDescription="Album artwork"
+        android:layout_height="0dp"
+        android:fillViewport="true"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.18"
-        app:srcCompat="@drawable/logo" />
+        app:layout_constraintTop_toBottomOf="@+id/linearLayout">
 
-    <TextView
-        android:id="@+id/songName"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/_20sdp"
-        android:ellipsize="marquee"
-        android:fadingEdge="horizontal"
-        android:focusable="true"
-        android:focusableInTouchMode="true"
-        android:gravity="center"
-        android:marqueeRepeatLimit="marquee_forever"
-        android:scrollHorizontally="true"
-        android:singleLine="true"
-        android:text="Song Name"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="24sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/albumArt"
-        app:layout_constraintVertical_bias="0.201" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/_20sdp">
 
-    <TextView
-        android:id="@+id/songArtist"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:singleLine="true"
-        android:text="Artist Name"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/_15ssp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/songName" />
+            <ImageView
+                android:id="@+id/albumArt"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/_240sdp"
+                android:layout_marginHorizontal="@dimen/_20sdp"
+                android:layout_marginTop="@dimen/_20sdp"
+                android:contentDescription="Album artwork"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintWidth_max="420dp"
+                app:srcCompat="@drawable/logo" />
 
-    <LinearLayout
-        android:id="@+id/LL"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/currentDuration">
+            <TextView
+                android:id="@+id/songName"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/_20sdp"
+                android:layout_marginTop="@dimen/_20sdp"
+                android:ellipsize="marquee"
+                android:fadingEdge="horizontal"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:gravity="center"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:scrollHorizontally="true"
+                android:singleLine="true"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/albumArt"
+                app:layout_constraintWidth_max="480dp"
+                tools:text="Song Name" />
 
-        <ImageView
-            android:id="@+id/repeatBtn"
-            android:layout_width="@dimen/_35sdp"
-            android:layout_height="@dimen/_35sdp"
-            android:padding="@dimen/_3sdp"
-            android:src="@drawable/ic_repeat_all"
-            app:tint="@color/secondColor" />
+            <TextView
+                android:id="@+id/songArtist"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/_20sdp"
+                android:layout_marginTop="@dimen/_4sdp"
+                android:gravity="center"
+                android:singleLine="true"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/_15ssp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/songName"
+                app:layout_constraintWidth_max="480dp"
+                tools:text="Artist Name" />
 
-        <ImageView
-            android:id="@+id/prevBtn"
-            android:layout_width="@dimen/_35sdp"
-            android:layout_height="@dimen/_35sdp"
-            android:contentDescription="Previous song"
-            android:padding="@dimen/_2sdp"
-            android:rotation="180"
-            app:srcCompat="@drawable/ic_next" />
+            <ImageView
+                android:id="@+id/shuffleBtn"
+                android:layout_width="@dimen/_35sdp"
+                android:layout_height="@dimen/_35sdp"
+                android:layout_marginStart="@dimen/_16sdp"
+                android:layout_marginTop="@dimen/_16sdp"
+                android:contentDescription="Toggle shuffle"
+                android:padding="@dimen/_3sdp"
+                android:src="@drawable/ic_shuffle_off"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/songArtist"
+                app:tint="?attr/colorPrimary" />
 
-        <ImageView
-            android:id="@+id/playPauseBtn"
-            android:layout_width="@dimen/_35sdp"
-            android:layout_height="@dimen/_35sdp"
-            android:layout_marginHorizontal="@dimen/_12sdp"
-            android:contentDescription="Play or pause"
-            app:srcCompat="@drawable/ic_pause_button" />
+            <ImageView
+                android:id="@+id/favoriteBtn"
+                android:layout_width="@dimen/_35sdp"
+                android:layout_height="@dimen/_35sdp"
+                android:layout_marginTop="@dimen/_16sdp"
+                android:layout_marginEnd="@dimen/_16sdp"
+                android:contentDescription="Toggle favorite"
+                android:padding="@dimen/_3sdp"
+                android:src="@drawable/ic_favorite_border"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/songArtist"
+                app:tint="?attr/colorPrimary" />
 
-        <ImageView
-            android:id="@+id/nextBtn"
-            android:layout_width="@dimen/_35sdp"
-            android:layout_height="@dimen/_35sdp"
-            android:contentDescription="Next song"
-            android:padding="@dimen/_2sdp"
-            app:srcCompat="@drawable/ic_next" />
+            <SeekBar
+                android:id="@+id/seekBar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/_12sdp"
+                android:layout_marginTop="@dimen/_8sdp"
+                android:progressTint="?attr/colorPrimary"
+                android:thumb="@drawable/seek_thumb"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/shuffleBtn" />
 
-        <ImageView
-            android:id="@+id/shareBtn"
-            android:layout_width="@dimen/_35sdp"
-            android:layout_height="@dimen/_35sdp"
-            android:layout_marginStart="@dimen/_15sdp"
-            android:contentDescription="Share song"
-            android:padding="@dimen/_3sdp"
-            android:src="@drawable/ic_share"
-            app:tint="@color/secondColor" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/currentDuration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:layout_marginTop="12dp"
+                android:text="00:00"
+                android:textColor="?attr/colorOnSurface"
+                app:layout_constraintStart_toStartOf="@+id/seekBar"
+                app:layout_constraintTop_toBottomOf="@+id/seekBar" />
 
-    <TextView
-        android:id="@+id/currentDuration"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="12dp"
-        android:text="00:00"
-        android:textColor="?attr/colorOnSurface"
-        app:layout_constraintStart_toStartOf="@+id/seekBar"
-        app:layout_constraintTop_toBottomOf="@+id/seekBar" />
+            <TextView
+                android:id="@+id/finalDuration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="24dp"
+                android:textColor="?attr/colorOnSurface"
+                app:layout_constraintEnd_toEndOf="@+id/seekBar"
+                app:layout_constraintTop_toBottomOf="@+id/seekBar"
+                tools:text="04:23" />
 
-    <TextView
-        android:id="@+id/finalDuration"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="24dp"
-        android:text="04:23"
-        android:textColor="?attr/colorOnSurface"
-        app:layout_constraintEnd_toEndOf="@+id/seekBar"
-        app:layout_constraintTop_toBottomOf="@+id/seekBar" />
+            <LinearLayout
+                android:id="@+id/LL"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/_20sdp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/currentDuration">
 
-    <SeekBar
-        android:id="@+id/seekBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:progressTint="?attr/colorPrimary"
-        android:thumb="@drawable/seek_thumb"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/songName"
-        app:layout_constraintVertical_bias="0.37" />
+                <ImageView
+                    android:id="@+id/repeatBtn"
+                    android:layout_width="@dimen/_35sdp"
+                    android:layout_height="@dimen/_35sdp"
+                    android:contentDescription="Repeat mode"
+                    android:padding="@dimen/_3sdp"
+                    android:src="@drawable/ic_repeat_all"
+                    app:tint="@color/secondColor" />
 
-    <ImageView
-        android:id="@+id/favoriteBtn"
-        android:layout_width="@dimen/_35sdp"
-        android:layout_height="@dimen/_35sdp"
-        android:layout_margin="@dimen/_8sdp"
-        android:contentDescription="Toggle favorite"
-        android:padding="@dimen/_3sdp"
-        android:src="@drawable/ic_favorite_border"
-        app:tint="?attr/colorPrimary"
-        app:layout_constraintBottom_toTopOf="@+id/seekBar"
-        app:layout_constraintEnd_toEndOf="parent" />
+                <ImageView
+                    android:id="@+id/prevBtn"
+                    android:layout_width="@dimen/_35sdp"
+                    android:layout_height="@dimen/_35sdp"
+                    android:layout_marginStart="@dimen/_12sdp"
+                    android:contentDescription="Previous song"
+                    android:padding="@dimen/_2sdp"
+                    android:rotation="180"
+                    app:srcCompat="@drawable/ic_next" />
 
-    <ImageView
-        android:id="@+id/shuffleBtn"
-        android:layout_width="@dimen/_35sdp"
-        android:layout_height="@dimen/_35sdp"
-        android:layout_margin="@dimen/_8sdp"
-        android:contentDescription="Toggle shuffle"
-        android:padding="@dimen/_3sdp"
-        android:src="@drawable/ic_shuffle_off"
-        app:tint="?attr/colorPrimary"
-        app:layout_constraintBottom_toTopOf="@+id/seekBar"
-        app:layout_constraintStart_toStartOf="parent" />
+                <ImageView
+                    android:id="@+id/playPauseBtn"
+                    android:layout_width="@dimen/_35sdp"
+                    android:layout_height="@dimen/_35sdp"
+                    android:layout_marginHorizontal="@dimen/_12sdp"
+                    android:contentDescription="Play or pause"
+                    app:srcCompat="@drawable/ic_pause_button" />
+
+                <ImageView
+                    android:id="@+id/nextBtn"
+                    android:layout_width="@dimen/_35sdp"
+                    android:layout_height="@dimen/_35sdp"
+                    android:contentDescription="Next song"
+                    android:padding="@dimen/_2sdp"
+                    app:srcCompat="@drawable/ic_next" />
+
+                <ImageView
+                    android:id="@+id/shareBtn"
+                    android:layout_width="@dimen/_35sdp"
+                    android:layout_height="@dimen/_35sdp"
+                    android:layout_marginStart="@dimen/_15sdp"
+                    android:contentDescription="Share song"
+                    android:padding="@dimen/_3sdp"
+                    android:src="@drawable/ic_share"
+                    app:tint="@color/secondColor" />
+            </LinearLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </ScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

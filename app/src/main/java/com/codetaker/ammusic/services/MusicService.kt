@@ -92,7 +92,12 @@ class MusicService : MediaSessionService() {
         }
     }
 
-    fun setQueue(queue: List<Song>, startIndex: Int) {
+    fun setQueue(
+        queue: List<Song>,
+        startIndex: Int,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true,
+    ) {
         if (queue.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, queue.lastIndex)
         songQueue = queue.map { it.copy() }
@@ -109,9 +114,13 @@ class MusicService : MediaSessionService() {
                 )
                 .build()
         }
-        player?.setMediaItems(mediaItems, safeIndex, 0)
+        player?.setMediaItems(mediaItems, safeIndex, startPositionMs.coerceAtLeast(0L))
         player?.prepare()
-        player?.play()
+        if (autoPlay) {
+            player?.play()
+        } else {
+            currentSong()?.let { onSongChanged?.invoke(it) }
+        }
     }
 
     fun currentSong(): Song? {

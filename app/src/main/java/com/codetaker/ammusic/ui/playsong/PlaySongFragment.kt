@@ -66,7 +66,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                         binding.songArtist.text = song.artist
                         binding.finalDuration.text = formatTime(song.duration)
                         binding.seekBar.max = song.duration.coerceAtLeast(0L).toInt()
-                        binding.albumArt.load(Uri.parse(song.albumArtPath)) {
+                        binding.albumArt.load(song.albumArtPath?.let { Uri.parse(it) }) {
                             crossfade(true)
                             placeholder(R.drawable.logo)
                             error(R.drawable.logo)

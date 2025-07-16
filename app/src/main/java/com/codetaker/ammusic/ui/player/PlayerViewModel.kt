@@ -26,6 +26,8 @@ class PlayerViewModel @Inject constructor(
 
     private var musicService: MusicService? = null
     private var progressJob: Job? = null
+    private var hasRestoredLastPlayed = false
+    private var pendingSongsForRestore: List<Song>? = null
 
     private val _currentSong = MutableStateFlow<Song?>(null)
     val currentSong: StateFlow<Song?> = _currentSong.asStateFlow()
@@ -86,9 +88,41 @@ class PlayerViewModel @Inject constructor(
         _repeatMode.value = mapRepeatMode(service.getRepeatMode())
         _isShuffleOn.value = service.isShuffleEnabled()
         startProgressPolling()
+        pendingSongsForRestore?.let { songs ->
+            pendingSongsForRestore = null
+            restoreLastPlayedIfNeeded(songs)
+        }
+    }
+
+    fun restoreLastPlayedIfNeeded(songs: List<Song>) {
+        if (hasRestoredLastPlayed || _currentSong.value != null || songs.isEmpty()) return
+        val service = musicService
+        if (service == null) {
+            pendingSongsForRestore = songs
+            return
+        }
+        hasRestoredLastPlayed = true
+        viewModelScope.launch {
+            val lastPath = preferencesManager.getLastPlayedPath() ?: return@launch
+            val index = songs.indexOfFirst { it.filePath == lastPath }
+            if (index >= 0) {
+                val lastPosition = preferencesManager.getLastPlayedPosition()
+                val targetSong = songs[index]
+                val clampedPos = lastPosition.coerceIn(0L, targetSong.duration.coerceAtLeast(0L))
+                service.setQueue(songs, index, clampedPos, autoPlay = false)
+                _progress.value = clampedPos
+                _duration.value = targetSong.duration.coerceAtLeast(0L)
+            }
+        }
     }
 
     fun clearService() {
+        val currentPos = musicService?.getCurrentPosition() ?: _progress.value
+        if (_currentSong.value != null && currentPos > 0L) {
+            viewModelScope.launch {
+                preferencesManager.setLastPlayedPosition(currentPos)
+            }
+        }
         progressJob?.cancel()
         progressJob = null
         musicService?.apply {
@@ -124,6 +158,12 @@ class PlayerViewModel @Inject constructor(
     fun playPause() {
         val playing = musicService?.playPause() ?: return
         _isPlaying.value = playing
+        if (!playing) {
+            val pos = musicService?.getCurrentPosition() ?: _progress.value
+            viewModelScope.launch {
+                preferencesManager.setLastPlayedPosition(pos)
+            }
+        }
     }
 
     fun next() {
@@ -165,7 +205,7 @@ class PlayerViewModel @Inject constructor(
         get() = musicService != null
 
     override fun onCleared() {
-        super.onCleared()
         clearService()
+        super.onCleared()
     }
 }

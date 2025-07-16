@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +27,7 @@ class PreferencesManager @Inject constructor(
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("isOnBoardingDone")
         private val KEY_SORT_ORDER = stringPreferencesKey("sortOrder")
         private val KEY_LAST_PLAYED_PATH = stringPreferencesKey("lastPlayedPath")
+        private val KEY_LAST_PLAYED_POSITION = longPreferencesKey("lastPlayedPosition")
     }
 
     // --- Onboarding ---
@@ -65,6 +67,16 @@ class PreferencesManager @Inject constructor(
     suspend fun setLastPlayedPath(path: String) {
         dataStore.edit { prefs ->
             prefs[KEY_LAST_PLAYED_PATH] = path
+        }
+    }
+
+    suspend fun getLastPlayedPosition(): Long {
+        return dataStore.data.first()[KEY_LAST_PLAYED_POSITION] ?: 0L
+    }
+
+    suspend fun setLastPlayedPosition(position: Long) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LAST_PLAYED_POSITION] = position.coerceAtLeast(0L)
         }
     }
 }

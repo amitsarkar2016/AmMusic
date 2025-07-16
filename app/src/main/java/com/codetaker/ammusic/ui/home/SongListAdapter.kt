@@ -47,7 +47,7 @@ class SongListAdapter(
             binding.albumName.text = item.artist
 
             // Load album art with Coil
-            binding.companyImage.load(Uri.parse(item.albumArtPath)) {
+            binding.companyImage.load(item.albumArtPath?.let { Uri.parse(it) }) {
                 crossfade(true)
                 placeholder(R.drawable.logo)
                 error(R.drawable.logo)

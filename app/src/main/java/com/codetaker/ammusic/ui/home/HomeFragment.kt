@@ -2,6 +2,7 @@ package com.codetaker.ammusic.ui.home
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -17,6 +18,8 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import coil.load
+import coil.transform.RoundedCornersTransformation
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.databinding.FragmentHomeBinding
 import com.codetaker.ammusic.extensions.replaceFragment
@@ -100,6 +103,9 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         songListAdapter.submitList(songs)
                         binding.emptyState.isVisible = songs.isEmpty() && !viewModel.isLoading.value
                         binding.songsRV.isVisible = songs.isNotEmpty()
+                        if (songs.isNotEmpty()) {
+                            playerViewModel.restoreLastPlayedIfNeeded(songs)
+                        }
                     }
                 }
                 launch {
@@ -115,6 +121,12 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         if (song != null) {
                             binding.songName.text = song.title
                             binding.songArtist.text = song.artist
+                            binding.albumArt.load(song.albumArtPath?.let { Uri.parse(it) }) {
+                                crossfade(true)
+                                placeholder(R.drawable.logo)
+                                error(R.drawable.logo)
+                                transformations(RoundedCornersTransformation(12f))
+                            }
                         }
                     }
                 }

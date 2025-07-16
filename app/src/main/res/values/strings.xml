@@ -15,4 +15,9 @@
     <string name="sleep_timer_off">Off</string>
     <string name="sleep_timer_set">Sleep timer set for %1$d min</string>
     <string name="sleep_timer_cancelled">Sleep timer cancelled</string>
+    <string name="up_next_queue">Up Next</string>
+    <string name="queue_empty">Your playback queue is empty</string>
+    <string name="remove_from_queue">Remove from queue</string>
+    <string name="play_next">Play Next</string>
+    <string name="added_to_play_next">Added to play next</string>
 </resources>

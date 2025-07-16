@@ -57,6 +57,10 @@ class SongListAdapter(
             binding.root.setOnClickListener {
                 songListCallBack.onClick(item)
             }
+            binding.root.setOnLongClickListener {
+                songListCallBack.onLongClick(item)
+                true
+            }
         }
     }
 }

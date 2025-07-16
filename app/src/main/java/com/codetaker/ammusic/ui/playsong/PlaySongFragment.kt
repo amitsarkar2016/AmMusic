@@ -19,6 +19,7 @@ import com.codetaker.ammusic.R
 import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.databinding.FragmentPlaySongBinding
 import com.codetaker.ammusic.ui.player.PlayerViewModel
+import com.codetaker.ammusic.ui.player.QueueBottomSheetDialogFragment
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -186,6 +187,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
             "${getString(R.string.sleep_timer)} (${getString(R.string.sleep_timer_off)})"
         }
         val options = arrayOf(
+            getString(R.string.up_next_queue),
             "${getString(R.string.playback_speed)} (${currentSpeed}x)",
             timerLabel
         )
@@ -193,8 +195,9 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
             .setTitle(R.string.player_options)
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> showPlaybackSpeedDialog()
-                    1 -> showSleepTimerDialog()
+                    0 -> QueueBottomSheetDialogFragment().show(childFragmentManager, "QueueBottomSheet")
+                    1 -> showPlaybackSpeedDialog()
+                    2 -> showSleepTimerDialog()
                 }
             }
             .show()

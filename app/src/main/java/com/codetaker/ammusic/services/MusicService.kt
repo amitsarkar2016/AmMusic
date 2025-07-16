@@ -37,6 +37,7 @@ class MusicService : MediaSessionService() {
     var onRepeatModeChanged: ((Int) -> Unit)? = null
     var onShuffleModeChanged: ((Boolean) -> Unit)? = null
     var onSleepTimerChanged: ((Long) -> Unit)? = null
+    var onQueueChanged: ((List<Song>, Int) -> Unit)? = null
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -81,6 +82,7 @@ class MusicService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             currentSong()?.let { onSongChanged?.invoke(it) }
+            onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -96,6 +98,18 @@ class MusicService : MediaSessionService() {
         }
     }
 
+    private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
+        .setUri(filePath)
+        .setMediaId(filePath)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .build()
+        )
+        .build()
+
     fun setQueue(
         queue: List<Song>,
         startIndex: Int,
@@ -105,19 +119,7 @@ class MusicService : MediaSessionService() {
         if (queue.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, queue.lastIndex)
         songQueue = queue.map { it.copy() }
-        val mediaItems = songQueue.map { song ->
-            MediaItem.Builder()
-                .setUri(song.filePath)
-                .setMediaId(song.filePath)
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artist)
-                        .setAlbumTitle(song.album)
-                        .build()
-                )
-                .build()
-        }
+        val mediaItems = songQueue.map { it.toMediaItem() }
         player?.setMediaItems(mediaItems, safeIndex, startPositionMs.coerceAtLeast(0L))
         player?.prepare()
         if (autoPlay) {
@@ -125,6 +127,40 @@ class MusicService : MediaSessionService() {
         } else {
             currentSong()?.let { onSongChanged?.invoke(it) }
         }
+        onQueueChanged?.invoke(songQueue.toList(), safeIndex)
+    }
+
+    fun getQueue(): List<Song> = songQueue.toList()
+
+    fun getCurrentQueueIndex(): Int = player?.currentMediaItemIndex ?: -1
+
+    fun playAtIndex(index: Int) {
+        if (index !in songQueue.indices) return
+        player?.seekTo(index, 0L)
+        player?.play()
+    }
+
+    fun addNextInQueue(song: Song) {
+        if (songQueue.isEmpty()) {
+            setQueue(listOf(song), 0, 0L, autoPlay = true)
+            return
+        }
+        val insertIndex = (getCurrentQueueIndex() + 1).coerceIn(0, songQueue.size)
+        val updated = songQueue.toMutableList()
+        val copy = song.copy()
+        updated.add(insertIndex, copy)
+        songQueue = updated
+        player?.addMediaItem(insertIndex, copy.toMediaItem())
+        onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
+    }
+
+    fun removeFromQueue(index: Int) {
+        if (index !in songQueue.indices || songQueue.size <= 1) return
+        val updated = songQueue.toMutableList()
+        updated.removeAt(index)
+        songQueue = updated
+        player?.removeMediaItem(index)
+        onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
     }
 
     fun currentSong(): Song? {
@@ -244,6 +280,7 @@ class MusicService : MediaSessionService() {
         onRepeatModeChanged = null
         onShuffleModeChanged = null
         onSleepTimerChanged = null
+        onQueueChanged = null
         player?.removeListener(playerListener)
         mediaSession?.run {
             player.release()

@@ -212,6 +212,23 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         }
     }
 
+    override fun onLongClick(song: Song) {
+        val options = arrayOf(getString(R.string.play_next))
+        AlertDialog.Builder(requireContext())
+            .setTitle(song.title)
+            .setItems(options) { _, which ->
+                if (which == 0) {
+                    playerViewModel.playNext(song)
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.added_to_play_next),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .show()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null

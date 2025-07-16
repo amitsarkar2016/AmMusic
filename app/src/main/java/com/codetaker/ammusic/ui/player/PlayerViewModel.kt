@@ -56,6 +56,12 @@ class PlayerViewModel @Inject constructor(
     private val _sleepTimerRemainingMs = MutableStateFlow(0L)
     val sleepTimerRemainingMs: StateFlow<Long> = _sleepTimerRemainingMs.asStateFlow()
 
+    private val _queue = MutableStateFlow<List<Song>>(emptyList())
+    val queue: StateFlow<List<Song>> = _queue.asStateFlow()
+
+    private val _currentQueueIndex = MutableStateFlow(-1)
+    val currentQueueIndex: StateFlow<Int> = _currentQueueIndex.asStateFlow()
+
     fun setService(service: MusicService) {
         clearService()
         musicService = service
@@ -85,6 +91,10 @@ class PlayerViewModel @Inject constructor(
         service.onSleepTimerChanged = { remainingMs ->
             _sleepTimerRemainingMs.value = remainingMs
         }
+        service.onQueueChanged = { updatedQueue, activeIndex ->
+            _queue.value = updatedQueue
+            _currentQueueIndex.value = activeIndex
+        }
 
         // Restore full state if service already has a song/session active
         service.currentSong()?.let { song ->
@@ -98,6 +108,8 @@ class PlayerViewModel @Inject constructor(
         _isShuffleOn.value = service.isShuffleEnabled()
         _playbackSpeed.value = service.getPlaybackSpeed()
         _sleepTimerRemainingMs.value = service.getSleepTimerRemainingMs()
+        _queue.value = service.getQueue()
+        _currentQueueIndex.value = service.getCurrentQueueIndex()
         startProgressPolling()
         pendingSongsForRestore?.let { songs ->
             pendingSongsForRestore = null
@@ -143,6 +155,7 @@ class PlayerViewModel @Inject constructor(
             onRepeatModeChanged = null
             onShuffleModeChanged = null
             onSleepTimerChanged = null
+            onQueueChanged = null
         }
         musicService = null
     }
@@ -218,6 +231,18 @@ class PlayerViewModel @Inject constructor(
 
     fun cancelSleepTimer() {
         musicService?.cancelSleepTimer()
+    }
+
+    fun playAtIndex(index: Int) {
+        musicService?.playAtIndex(index)
+    }
+
+    fun playNext(song: Song) {
+        musicService?.addNextInQueue(song)
+    }
+
+    fun removeFromQueue(index: Int) {
+        musicService?.removeFromQueue(index)
     }
 
     private fun mapRepeatMode(mode: Int): RepeatMode = when (mode) {

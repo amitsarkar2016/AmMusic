@@ -9,4 +9,10 @@
     <string name="share_file_missing">Audio file could not be found</string>
     <string name="share_failed">Unable to share this song</string>
     <string name="permission_audio_required">Audio permission is required to load your music library</string>
+    <string name="player_options">Playback Options</string>
+    <string name="playback_speed">Playback Speed</string>
+    <string name="sleep_timer">Sleep Timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_set">Sleep timer set for %1$d min</string>
+    <string name="sleep_timer_cancelled">Sleep timer cancelled</string>
 </resources>

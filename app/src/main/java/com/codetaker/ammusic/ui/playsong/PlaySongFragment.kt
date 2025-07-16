@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -137,6 +138,9 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         binding.backBtn.setOnClickListener {
             requireActivity().onBackPressedDispatcher.onBackPressed()
         }
+        binding.moreBtn.setOnClickListener {
+            showPlayerOptionsDialog()
+        }
         binding.shareBtn.setOnClickListener {
             playerViewModel.currentSong.value?.let { song ->
                 val audioFile = File(song.filePath)
@@ -171,6 +175,74 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                 }
             }
         }
+    }
+
+    private fun showPlayerOptionsDialog() {
+        val currentSpeed = playerViewModel.playbackSpeed.value
+        val remainingMs = playerViewModel.sleepTimerRemainingMs.value
+        val timerLabel = if (remainingMs > 0L) {
+            "${getString(R.string.sleep_timer)} (${formatTime(remainingMs)})"
+        } else {
+            "${getString(R.string.sleep_timer)} (${getString(R.string.sleep_timer_off)})"
+        }
+        val options = arrayOf(
+            "${getString(R.string.playback_speed)} (${currentSpeed}x)",
+            timerLabel
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.player_options)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showPlaybackSpeedDialog()
+                    1 -> showSleepTimerDialog()
+                }
+            }
+            .show()
+    }
+
+    private fun showPlaybackSpeedDialog() {
+        val speeds = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+        val labels = speeds.map { "${it}x" }.toTypedArray()
+        val checkedIndex = speeds.indexOfFirst { it == playerViewModel.playbackSpeed.value }.coerceAtLeast(2)
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.playback_speed)
+            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
+                playerViewModel.setPlaybackSpeed(speeds[which])
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun showSleepTimerDialog() {
+        val minutes = intArrayOf(0, 15, 30, 45, 60)
+        val labels = arrayOf(
+            getString(R.string.sleep_timer_off),
+            "15 min",
+            "30 min",
+            "45 min",
+            "60 min"
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.sleep_timer)
+            .setItems(labels) { _, which ->
+                val chosen = minutes[which]
+                if (chosen == 0) {
+                    playerViewModel.cancelSleepTimer()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.sleep_timer_cancelled),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    playerViewModel.startSleepTimer(chosen)
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.sleep_timer_set, chosen),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .show()
     }
 
     override fun onDestroyView() {

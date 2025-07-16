@@ -2,6 +2,7 @@ package com.codetaker.ammusic.services
 
 import android.content.Intent
 import android.os.Binder
+import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -26,6 +27,8 @@ class MusicService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var songQueue: List<Song> = emptyList()
+    private var sleepTimer: CountDownTimer? = null
+    private var sleepTimerRemainingMs: Long = 0L
 
     // Callbacks
     var onSongChanged: ((Song) -> Unit)? = null
@@ -33,6 +36,7 @@ class MusicService : MediaSessionService() {
     var onFavoriteChanged: ((String, Boolean) -> Unit)? = null
     var onRepeatModeChanged: ((Int) -> Unit)? = null
     var onShuffleModeChanged: ((Boolean) -> Unit)? = null
+    var onSleepTimerChanged: ((Long) -> Unit)? = null
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -187,6 +191,43 @@ class MusicService : MediaSessionService() {
     fun getRepeatMode(): Int = player?.repeatMode ?: Player.REPEAT_MODE_OFF
     fun isShuffleEnabled(): Boolean = player?.shuffleModeEnabled ?: false
 
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        player?.setPlaybackSpeed(clamped)
+    }
+
+    fun getPlaybackSpeed(): Float = player?.playbackParameters?.speed ?: 1.0f
+
+    fun startSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        if (minutes <= 0) return
+        val durationMs = minutes * 60_000L
+        sleepTimerRemainingMs = durationMs
+        onSleepTimerChanged?.invoke(durationMs)
+        sleepTimer = object : CountDownTimer(durationMs, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                sleepTimerRemainingMs = millisUntilFinished
+                onSleepTimerChanged?.invoke(millisUntilFinished)
+            }
+
+            override fun onFinish() {
+                sleepTimerRemainingMs = 0L
+                sleepTimer = null
+                player?.pause()
+                onSleepTimerChanged?.invoke(0L)
+            }
+        }.start()
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimer?.cancel()
+        sleepTimer = null
+        sleepTimerRemainingMs = 0L
+        onSleepTimerChanged?.invoke(0L)
+    }
+
+    fun getSleepTimerRemainingMs(): Long = sleepTimerRemainingMs
+
     fun toggleFavorite(): Boolean {
         val song = currentSong() ?: return false
         song.isFavorite = !song.isFavorite
@@ -195,11 +236,14 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        sleepTimer?.cancel()
+        sleepTimer = null
         onSongChanged = null
         onPlayingChanged = null
         onFavoriteChanged = null
         onRepeatModeChanged = null
         onShuffleModeChanged = null
+        onSleepTimerChanged = null
         player?.removeListener(playerListener)
         mediaSession?.run {
             player.release()

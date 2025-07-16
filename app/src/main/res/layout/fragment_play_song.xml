@@ -41,7 +41,7 @@
             android:layout_height="@dimen/_24sdp"
             android:contentDescription="More options"
             android:src="@drawable/ic_more"
-            android:visibility="invisible"
+            android:visibility="visible"
             app:tint="@color/white" />
     </LinearLayout>
 

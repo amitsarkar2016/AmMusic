@@ -50,6 +50,12 @@ class PlayerViewModel @Inject constructor(
     private val _isFavorite = MutableStateFlow(false)
     val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
 
+    private val _playbackSpeed = MutableStateFlow(1.0f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    private val _sleepTimerRemainingMs = MutableStateFlow(0L)
+    val sleepTimerRemainingMs: StateFlow<Long> = _sleepTimerRemainingMs.asStateFlow()
+
     fun setService(service: MusicService) {
         clearService()
         musicService = service
@@ -76,6 +82,9 @@ class PlayerViewModel @Inject constructor(
         service.onShuffleModeChanged = { enabled ->
             _isShuffleOn.value = enabled
         }
+        service.onSleepTimerChanged = { remainingMs ->
+            _sleepTimerRemainingMs.value = remainingMs
+        }
 
         // Restore full state if service already has a song/session active
         service.currentSong()?.let { song ->
@@ -87,6 +96,8 @@ class PlayerViewModel @Inject constructor(
         _isPlaying.value = service.isPlaying()
         _repeatMode.value = mapRepeatMode(service.getRepeatMode())
         _isShuffleOn.value = service.isShuffleEnabled()
+        _playbackSpeed.value = service.getPlaybackSpeed()
+        _sleepTimerRemainingMs.value = service.getSleepTimerRemainingMs()
         startProgressPolling()
         pendingSongsForRestore?.let { songs ->
             pendingSongsForRestore = null
@@ -131,6 +142,7 @@ class PlayerViewModel @Inject constructor(
             onFavoriteChanged = null
             onRepeatModeChanged = null
             onShuffleModeChanged = null
+            onSleepTimerChanged = null
         }
         musicService = null
     }
@@ -193,6 +205,19 @@ class PlayerViewModel @Inject constructor(
     fun toggleFavorite() {
         val favState = musicService?.toggleFavorite() ?: return
         _isFavorite.value = favState
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        musicService?.setPlaybackSpeed(speed)
+        _playbackSpeed.value = speed.coerceIn(0.5f, 2.0f)
+    }
+
+    fun startSleepTimer(minutes: Int) {
+        musicService?.startSleepTimer(minutes)
+    }
+
+    fun cancelSleepTimer() {
+        musicService?.cancelSleepTimer()
     }
 
     private fun mapRepeatMode(mode: Int): RepeatMode = when (mode) {

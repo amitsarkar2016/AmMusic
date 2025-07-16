@@ -2,6 +2,7 @@ package com.codetaker.ammusic.di
 
 import android.app.Application
 import com.codetaker.ammusic.data.local.db.AppDatabase
+import com.codetaker.ammusic.data.local.db.PlaylistDao
 import com.codetaker.ammusic.data.local.db.SongDao
 import com.codetaker.ammusic.data.repositories.SongsRepository
 import dagger.Module
@@ -24,6 +25,12 @@ object AppModule {
     @Singleton
     fun provideSongDao(appDatabase: AppDatabase): SongDao {
         return appDatabase.songDao()
+    }
+
+    @Provides
+    @Singleton
+    fun providePlaylistDao(appDatabase: AppDatabase): PlaylistDao {
+        return appDatabase.playlistDao()
     }
 
     @Provides

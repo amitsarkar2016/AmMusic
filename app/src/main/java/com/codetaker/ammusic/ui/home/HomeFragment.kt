@@ -26,6 +26,8 @@ import com.codetaker.ammusic.extensions.replaceFragment
 import com.codetaker.ammusic.extensions.replaceFragmentIfNeeded
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.ui.player.PlayerViewModel
+import com.codetaker.ammusic.ui.player.PlaylistDialogs
+import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
 import dagger.hilt.android.AndroidEntryPoint
@@ -40,6 +42,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
 
     private val viewModel: HomeViewModel by viewModels()
     private val playerViewModel: PlayerViewModel by activityViewModels()
+    private val playlistViewModel: PlaylistViewModel by activityViewModels()
 
     private val audioPermission: String
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -149,6 +152,11 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         if (duration > 0) binding.seekBar.max = duration.toInt()
                     }
                 }
+                launch {
+                    playlistViewModel.playlists.collect {
+                        // Keep playlists StateFlow active while HomeFragment is visible
+                    }
+                }
             }
         }
     }
@@ -170,6 +178,10 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
 
         binding.sortBtn.setOnClickListener {
             showSortDialog()
+        }
+
+        binding.playlistsBtn.setOnClickListener {
+            PlaylistDialogs.showPlaylistsDialog(this, playlistViewModel, playerViewModel)
         }
 
         binding.swipeRefresh.setOnRefreshListener {
@@ -213,17 +225,23 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     }
 
     override fun onLongClick(song: Song) {
-        val options = arrayOf(getString(R.string.play_next))
+        val options = arrayOf(
+            getString(R.string.play_next),
+            getString(R.string.add_to_playlist)
+        )
         AlertDialog.Builder(requireContext())
             .setTitle(song.title)
             .setItems(options) { _, which ->
-                if (which == 0) {
-                    playerViewModel.playNext(song)
-                    Toast.makeText(
-                        requireContext(),
-                        getString(R.string.added_to_play_next),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                when (which) {
+                    0 -> {
+                        playerViewModel.playNext(song)
+                        Toast.makeText(
+                            requireContext(),
+                            getString(R.string.added_to_play_next),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    1 -> PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
                 }
             }
             .show()

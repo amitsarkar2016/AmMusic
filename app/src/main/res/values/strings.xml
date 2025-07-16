@@ -20,4 +20,13 @@
     <string name="remove_from_queue">Remove from queue</string>
     <string name="play_next">Play Next</string>
     <string name="added_to_play_next">Added to play next</string>
+    <string name="playlists">Playlists</string>
+    <string name="add_to_playlist">Add to Playlist</string>
+    <string name="create_new_playlist">+ Create New Playlist</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="playlist_created">Created \"%1$s\"</string>
+    <string name="added_to_playlist">Added to \"%1$s\"</string>
+    <string name="play_playlist">Play Playlist</string>
+    <string name="delete_playlist">Delete Playlist</string>
+    <string name="playlist_empty">This playlist has no songs yet</string>
 </resources>

@@ -19,6 +19,8 @@ import com.codetaker.ammusic.R
 import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.databinding.FragmentPlaySongBinding
 import com.codetaker.ammusic.ui.player.PlayerViewModel
+import com.codetaker.ammusic.ui.player.PlaylistDialogs
+import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.player.QueueBottomSheetDialogFragment
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,6 +34,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
     private var isUserSeeking = false
 
     private val playerViewModel: PlayerViewModel by activityViewModels()
+    private val playlistViewModel: PlaylistViewModel by activityViewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -125,6 +128,11 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                         )
                     }
                 }
+                launch {
+                    playlistViewModel.playlists.collect {
+                        // Keep playlists StateFlow active while PlaySongFragment is visible
+                    }
+                }
             }
         }
     }
@@ -188,6 +196,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         }
         val options = arrayOf(
             getString(R.string.up_next_queue),
+            getString(R.string.add_to_playlist),
             "${getString(R.string.playback_speed)} (${currentSpeed}x)",
             timerLabel
         )
@@ -196,8 +205,11 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> QueueBottomSheetDialogFragment().show(childFragmentManager, "QueueBottomSheet")
-                    1 -> showPlaybackSpeedDialog()
-                    2 -> showSleepTimerDialog()
+                    1 -> playerViewModel.currentSong.value?.let { song ->
+                        PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
+                    }
+                    2 -> showPlaybackSpeedDialog()
+                    3 -> showSleepTimerDialog()
                 }
             }
             .show()

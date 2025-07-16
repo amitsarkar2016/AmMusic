@@ -67,6 +67,18 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:tint="?attr/colorOnPrimary" />
 
+            <ImageView
+                android:id="@+id/playlistsBtn"
+                android:layout_width="@dimen/_24sdp"
+                android:layout_height="@dimen/_24sdp"
+                android:layout_marginEnd="@dimen/_12sdp"
+                android:contentDescription="@string/playlists"
+                android:src="@drawable/ic_playlist"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/sortBtn"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="?attr/colorOnPrimary" />
+
         </androidx.constraintlayout.widget.ConstraintLayout>
 
         <androidx.recyclerview.widget.RecyclerView

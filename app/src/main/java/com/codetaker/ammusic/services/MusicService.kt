@@ -1,7 +1,10 @@
 package com.codetaker.ammusic.services
 
+import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import android.os.Binder
+import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.media3.common.AudioAttributes
@@ -11,16 +14,23 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.models.Song
+import com.codetaker.ammusic.ui.main.MainActivity
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 
 @UnstableApi
 class MusicService : MediaSessionService() {
     companion object {
         const val ACTION_LOCAL_BIND = "com.codetaker.ammusic.action.LOCAL_BIND"
+        private const val ACTION_TOGGLE_FAVORITE = "com.codetaker.ammusic.action.TOGGLE_FAVORITE"
     }
 
     private val binder = MusicBinder()
@@ -67,7 +77,67 @@ class MusicService : MediaSessionService() {
             .apply { addListener(playerListener) }
 
         player = exoPlayer
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val session = MediaSession.Builder(this, exoPlayer)
+            .setSessionActivity(sessionPendingIntent)
+            .setCallback(mediaSessionCallback)
+            .build()
+        mediaSession = session
+        addSession(session)
+        updateNotificationFavoriteButton()
+    }
+
+    private val mediaSessionCallback = object : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                .buildUpon()
+                .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(sessionCommands)
+                .setCustomLayout(listOf(buildFavoriteCommandButton()))
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == ACTION_TOGGLE_FAVORITE) {
+                toggleFavorite()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            return super.onCustomCommand(session, controller, customCommand, args)
+        }
+    }
+
+    private fun buildFavoriteCommandButton(): CommandButton {
+        val isFav = currentSong()?.isFavorite == true
+        return CommandButton.Builder()
+            .setDisplayName(
+                getString(if (isFav) R.string.notification_unfavorite else R.string.notification_favorite)
+            )
+            .setIconResId(if (isFav) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+            .setSessionCommand(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
+            .build()
+    }
+
+    private fun updateNotificationFavoriteButton() {
+        mediaSession?.setCustomLayout(listOf(buildFavoriteCommandButton()))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -83,6 +153,7 @@ class MusicService : MediaSessionService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             currentSong()?.let { onSongChanged?.invoke(it) }
             onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
+            updateNotificationFavoriteButton()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -106,6 +177,7 @@ class MusicService : MediaSessionService() {
                 .setTitle(title)
                 .setArtist(artist)
                 .setAlbumTitle(album)
+                .setArtworkUri(albumArtPath?.let { Uri.parse(it) })
                 .build()
         )
         .build()
@@ -128,6 +200,7 @@ class MusicService : MediaSessionService() {
             currentSong()?.let { onSongChanged?.invoke(it) }
         }
         onQueueChanged?.invoke(songQueue.toList(), safeIndex)
+        updateNotificationFavoriteButton()
     }
 
     fun getQueue(): List<Song> = songQueue.toList()
@@ -268,7 +341,15 @@ class MusicService : MediaSessionService() {
         val song = currentSong() ?: return false
         song.isFavorite = !song.isFavorite
         onFavoriteChanged?.invoke(song.filePath, song.isFavorite)
+        updateNotificationFavoriteButton()
         return song.isFavorite
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val activePlayer = player
+        if (activePlayer == null || !activePlayer.playWhenReady || activePlayer.mediaItemCount == 0) {
+            pauseAllPlayersAndStopSelf()
+        }
     }
 
     override fun onDestroy() {
@@ -283,6 +364,7 @@ class MusicService : MediaSessionService() {
         onQueueChanged = null
         player?.removeListener(playerListener)
         mediaSession?.run {
+            removeSession(this)
             player.release()
             release()
         }

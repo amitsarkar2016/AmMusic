@@ -51,11 +51,21 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
 
-    private val requestAudioPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
+    private val requiredPermissions: Array<String>
+        get() = buildList {
+            add(audioPermission)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+
+    private val requestPermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (results[audioPermission] == true) {
                 viewModel.refreshSongs()
-            } else {
+            } else if (ContextCompat.checkSelfPermission(requireContext(), audioPermission)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
                 Toast.makeText(
                     requireContext(),
                     getString(R.string.permission_audio_required),
@@ -91,10 +101,12 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     }
 
     private fun ensureAudioPermission() {
-        if (ContextCompat.checkSelfPermission(requireContext(), audioPermission)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestAudioPermissionLauncher.launch(audioPermission)
+        val missing = requiredPermissions.filter { perm ->
+            ContextCompat.checkSelfPermission(requireContext(), perm) !=
+                PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissionsLauncher.launch(missing.toTypedArray())
         }
     }
 
@@ -191,7 +203,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                 viewModel.refreshSongs()
             } else {
                 binding.swipeRefresh.isRefreshing = false
-                requestAudioPermissionLauncher.launch(audioPermission)
+                requestPermissionsLauncher.launch(arrayOf(audioPermission))
             }
         }
     }

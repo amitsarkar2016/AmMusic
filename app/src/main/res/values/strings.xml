@@ -29,4 +29,6 @@
     <string name="play_playlist">Play Playlist</string>
     <string name="delete_playlist">Delete Playlist</string>
     <string name="playlist_empty">This playlist has no songs yet</string>
+    <string name="notification_favorite">Favorite</string>
+    <string name="notification_unfavorite">Remove favorite</string>
 </resources>

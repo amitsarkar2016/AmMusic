@@ -78,6 +78,10 @@ class PlayerViewModel @Inject constructor(
             _isPlaying.value = playing
         }
         service.onFavoriteChanged = { filePath, isFav ->
+            if (_currentSong.value?.filePath == filePath) {
+                _isFavorite.value = isFav
+                _currentSong.value = _currentSong.value?.copy(isFavorite = isFav)
+            }
             viewModelScope.launch {
                 repository.updateFavoriteStatus(filePath, isFav)
             }

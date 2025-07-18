@@ -15,4 +15,6 @@ data class Song(
     @PrimaryKey val filePath: String,
     var isFavorite: Boolean = false,
     var isPlaying: Boolean = false,
+    val playCount: Int = 0,
+    val lastPlayedAt: Long = 0L,
 )

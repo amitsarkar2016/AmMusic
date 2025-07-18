@@ -72,6 +72,9 @@ class PlayerViewModel @Inject constructor(
             _progress.value = 0L
             viewModelScope.launch {
                 preferencesManager.setLastPlayedPath(song.filePath)
+                if (service.isPlaying()) {
+                    repository.recordSongPlayed(song.filePath)
+                }
             }
         }
         service.onPlayingChanged = { playing ->
@@ -191,6 +194,12 @@ class PlayerViewModel @Inject constructor(
             val pos = musicService?.getCurrentPosition() ?: _progress.value
             viewModelScope.launch {
                 preferencesManager.setLastPlayedPosition(pos)
+            }
+        } else {
+            _currentSong.value?.filePath?.let { path ->
+                viewModelScope.launch {
+                    repository.recordSongPlayed(path)
+                }
             }
         }
     }

@@ -4,7 +4,9 @@ import android.app.Application
 import android.provider.MediaStore
 import androidx.room.withTransaction
 import com.codetaker.ammusic.data.local.db.AppDatabase
+import com.codetaker.ammusic.data.local.db.SongPlaybackStats
 import com.codetaker.ammusic.models.Song
+import com.codetaker.ammusic.utils.PreferencesManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,6 +25,7 @@ import javax.inject.Singleton
 class SongsRepository @Inject constructor(
     private val context: Application,
     private val appDatabase: AppDatabase,
+    private val preferencesManager: PreferencesManager,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -51,8 +55,10 @@ class SongsRepository @Inject constructor(
             _isScanning.value = true
             try {
                 val dao = appDatabase.songDao()
-                val favoritePaths = dao.getFavoriteFilePaths().toHashSet()
-                val songs = fetchSongsFromMediaStore(favoritePaths)
+                val statsByPath = dao.getSongPlaybackStats().associateBy { it.filePath }
+                val minDurationMs = preferencesManager.getMinDurationSecOnce() * 1000L
+                val excludedFolders = preferencesManager.getExcludedFoldersOnce()
+                val songs = fetchSongsFromMediaStore(statsByPath, minDurationMs, excludedFolders)
                 appDatabase.withTransaction {
                     if (replaceAll) {
                         dao.deleteAll()
@@ -65,7 +71,11 @@ class SongsRepository @Inject constructor(
         }
     }
 
-    private fun fetchSongsFromMediaStore(favoritePaths: Set<String>): List<Song> {
+    private fun fetchSongsFromMediaStore(
+        statsByPath: Map<String, SongPlaybackStats>,
+        minDurationMs: Long,
+        excludedFolders: Set<String>,
+    ): List<Song> {
         val projection = arrayOf(
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -76,12 +86,13 @@ class SongsRepository @Inject constructor(
             MediaStore.Audio.Media.DATE_ADDED,
         )
         val selection =
-            "${MediaStore.Audio.Media.IS_MUSIC} = 1 AND ${MediaStore.Audio.Media.DURATION} > 10000"
+            "${MediaStore.Audio.Media.IS_MUSIC} = 1 AND ${MediaStore.Audio.Media.DURATION} >= ?"
+        val selectionArgs = arrayOf(minDurationMs.toString())
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val cursor = try {
-            context.contentResolver.query(uri, projection, selection, null, sortOrder)
+            context.contentResolver.query(uri, projection, selection, selectionArgs, sortOrder)
         } catch (_: SecurityException) {
             return emptyList()
         }
@@ -99,26 +110,37 @@ class SongsRepository @Inject constructor(
 
             while (c.moveToNext()) {
                 val data = c.getString(dataCol) ?: continue
-                if (supportedExtensions.any { data.endsWith(it, ignoreCase = true) }) {
-                    val albumId = c.getLong(albumIdCol)
-                    songs.add(
-                        Song(
-                            title = c.getString(titleCol).orEmpty(),
-                            artist = c.getString(artistCol).orEmpty(),
-                            album = c.getString(albumCol).orEmpty(),
-                            duration = c.getLong(durationCol),
-                            dateAdded = c.getLong(dateAddedCol),
-                            albumId = albumId,
-                            albumArtPath = "content://media/external/audio/albumart/$albumId",
-                            filePath = data,
-                            isFavorite = data in favoritePaths,
-                        )
+                if (!supportedExtensions.any { data.endsWith(it, ignoreCase = true) }) continue
+                val parentPath = File(data).parent.orEmpty()
+                if (excludedFolders.any { excluded ->
+                        parentPath.equals(excluded, ignoreCase = true) ||
+                            parentPath.startsWith("$excluded${File.separator}", ignoreCase = true)
+                    }
+                ) continue
+
+                val albumId = c.getLong(albumIdCol)
+                val stats = statsByPath[data]
+                songs.add(
+                    Song(
+                        title = c.getString(titleCol).orEmpty(),
+                        artist = c.getString(artistCol).orEmpty(),
+                        album = c.getString(albumCol).orEmpty(),
+                        duration = c.getLong(durationCol),
+                        dateAdded = c.getLong(dateAddedCol),
+                        albumId = albumId,
+                        albumArtPath = "content://media/external/audio/albumart/$albumId",
+                        filePath = data,
+                        isFavorite = stats?.isFavorite ?: false,
+                        playCount = stats?.playCount ?: 0,
+                        lastPlayedAt = stats?.lastPlayedAt ?: 0L,
                     )
-                }
+                )
             }
         }
         return songs
     }
+
+    suspend fun getAllSongsOnce(): List<Song> = appDatabase.songDao().getAllSongsOnce()
 
     suspend fun searchSongs(query: String): List<Song> {
         return appDatabase.songDao().searchSongs("%$query%")
@@ -126,5 +148,9 @@ class SongsRepository @Inject constructor(
 
     suspend fun updateFavoriteStatus(filePath: String, isFavorite: Boolean) {
         appDatabase.songDao().updateFavoriteStatus(filePath, isFavorite)
+    }
+
+    suspend fun recordSongPlayed(filePath: String) {
+        appDatabase.songDao().recordSongPlayed(filePath, System.currentTimeMillis())
     }
 }

@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.data.repositories.SongsRepository
 import com.codetaker.ammusic.models.Song
+import com.codetaker.ammusic.services.EqualizerSnapshot
 import com.codetaker.ammusic.services.MusicService
 import com.codetaker.ammusic.utils.PreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -256,6 +257,29 @@ class PlayerViewModel @Inject constructor(
 
     fun removeFromQueue(index: Int) {
         musicService?.removeFromQueue(index)
+    }
+
+    fun getEqualizerSnapshot(): EqualizerSnapshot {
+        return musicService?.getAudioEffectsManager()?.getSnapshot() ?: EqualizerSnapshot()
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        musicService?.getAudioEffectsManager()?.setEnabled(enabled)
+        viewModelScope.launch { preferencesManager.setEqualizerEnabled(enabled) }
+    }
+
+    fun selectEqualizerPreset(presetIndex: Int) {
+        musicService?.getAudioEffectsManager()?.usePreset(presetIndex)
+        viewModelScope.launch { preferencesManager.setEqualizerPreset(presetIndex) }
+    }
+
+    fun setEqualizerBandLevel(band: Short, levelMb: Short) {
+        musicService?.getAudioEffectsManager()?.setBandLevel(band, levelMb)
+    }
+
+    fun setBassBoostStrength(strength: Int) {
+        musicService?.getAudioEffectsManager()?.setBassStrength(strength)
+        viewModelScope.launch { preferencesManager.setBassStrength(strength) }
     }
 
     private fun mapRepeatMode(mode: Int): RepeatMode = when (mode) {

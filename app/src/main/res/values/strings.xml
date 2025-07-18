@@ -31,4 +31,8 @@
     <string name="playlist_empty">This playlist has no songs yet</string>
     <string name="notification_favorite">Favorite</string>
     <string name="notification_unfavorite">Remove favorite</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="eq_preset">Preset</string>
+    <string name="bass_boost">Bass Boost</string>
+    <string name="eq_not_supported">Audio equalizer is not supported on this device</string>
 </resources>

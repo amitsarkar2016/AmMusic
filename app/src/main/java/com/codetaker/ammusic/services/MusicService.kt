@@ -23,9 +23,18 @@ import androidx.media3.session.SessionResult
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.ui.main.MainActivity
+import com.codetaker.ammusic.utils.PreferencesManager
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+@AndroidEntryPoint
 @UnstableApi
 class MusicService : MediaSessionService() {
     companion object {
@@ -33,7 +42,12 @@ class MusicService : MediaSessionService() {
         private const val ACTION_TOGGLE_FAVORITE = "com.codetaker.ammusic.action.TOGGLE_FAVORITE"
     }
 
+    @Inject
+    lateinit var preferencesManager: PreferencesManager
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val binder = MusicBinder()
+    private val audioEffectsManager = AudioEffectsManager()
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var songQueue: List<Song> = emptyList()
@@ -77,6 +91,14 @@ class MusicService : MediaSessionService() {
             .apply { addListener(playerListener) }
 
         player = exoPlayer
+        audioEffectsManager.attachToSession(exoPlayer.audioSessionId)
+        serviceScope.launch {
+            audioEffectsManager.configure(
+                enabled = preferencesManager.isEqualizerEnabled(),
+                presetIndex = preferencesManager.getEqualizerPreset(),
+                bassStrength = preferencesManager.getBassStrength()
+            )
+        }
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -166,6 +188,10 @@ class MusicService : MediaSessionService() {
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             onShuffleModeChanged?.invoke(shuffleModeEnabled)
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            audioEffectsManager.attachToSession(audioSessionId)
         }
     }
 
@@ -337,6 +363,8 @@ class MusicService : MediaSessionService() {
 
     fun getSleepTimerRemainingMs(): Long = sleepTimerRemainingMs
 
+    fun getAudioEffectsManager(): AudioEffectsManager = audioEffectsManager
+
     fun toggleFavorite(): Boolean {
         val song = currentSong() ?: return false
         song.isFavorite = !song.isFavorite
@@ -363,6 +391,8 @@ class MusicService : MediaSessionService() {
         onSleepTimerChanged = null
         onQueueChanged = null
         player?.removeListener(playerListener)
+        audioEffectsManager.release()
+        serviceScope.cancel()
         mediaSession?.run {
             removeSession(this)
             player.release()

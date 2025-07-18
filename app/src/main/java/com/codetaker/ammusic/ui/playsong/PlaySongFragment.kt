@@ -18,6 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.databinding.FragmentPlaySongBinding
+import com.codetaker.ammusic.ui.player.EqualizerBottomSheetDialogFragment
 import com.codetaker.ammusic.ui.player.PlayerViewModel
 import com.codetaker.ammusic.ui.player.PlaylistDialogs
 import com.codetaker.ammusic.ui.player.PlaylistViewModel
@@ -197,6 +198,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         val options = arrayOf(
             getString(R.string.up_next_queue),
             getString(R.string.add_to_playlist),
+            getString(R.string.equalizer),
             "${getString(R.string.playback_speed)} (${currentSpeed}x)",
             timerLabel
         )
@@ -208,8 +210,9 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                     1 -> playerViewModel.currentSong.value?.let { song ->
                         PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
                     }
-                    2 -> showPlaybackSpeedDialog()
-                    3 -> showSleepTimerDialog()
+                    2 -> EqualizerBottomSheetDialogFragment().show(childFragmentManager, "EqualizerSheet")
+                    3 -> showPlaybackSpeedDialog()
+                    4 -> showSleepTimerDialog()
                 }
             }
             .show()

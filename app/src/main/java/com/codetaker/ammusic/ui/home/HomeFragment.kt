@@ -1,6 +1,7 @@
 package com.codetaker.ammusic.ui.home
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -30,6 +31,7 @@ import com.codetaker.ammusic.ui.player.PlaylistDialogs
 import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
+import com.codetaker.ammusic.utils.SwipeTouchListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -173,6 +175,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun clickListeners() {
         binding.playPauseBtn.setOnClickListener {
             playerViewModel.playPause()
@@ -180,9 +183,15 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         binding.nextBtn.setOnClickListener {
             playerViewModel.next()
         }
-        binding.musicPlayLL.setOnClickListener {
-            replaceFragmentIfNeeded(PlaySongFragment(), R.id.mainContainer)
-        }
+        binding.musicPlayLL.setOnTouchListener(
+            SwipeTouchListener(
+                context = requireContext(),
+                onTap = { replaceFragmentIfNeeded(PlaySongFragment(), R.id.mainContainer) },
+                onSwipeLeft = { playerViewModel.next() },
+                onSwipeRight = { playerViewModel.previous() },
+                onSwipeDown = { playerViewModel.stopPlayback() }
+            )
+        )
 
         binding.searchBtn.setOnClickListener {
             replaceFragment(SearchSongFragment(), R.id.mainContainer, true)
@@ -239,6 +248,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     override fun onLongClick(song: Song) {
         val options = arrayOf(
             getString(R.string.play_next),
+            getString(R.string.add_to_queue),
             getString(R.string.add_to_playlist)
         )
         AlertDialog.Builder(requireContext())
@@ -253,7 +263,15 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                             Toast.LENGTH_SHORT
                         ).show()
                     }
-                    1 -> PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
+                    1 -> {
+                        playerViewModel.addToQueue(song)
+                        Toast.makeText(
+                            requireContext(),
+                            getString(R.string.added_to_queue),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    2 -> PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
                 }
             }
             .show()

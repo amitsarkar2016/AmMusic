@@ -1,5 +1,6 @@
 package com.codetaker.ammusic.ui.playsong
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -24,6 +25,7 @@ import com.codetaker.ammusic.ui.player.PlaylistDialogs
 import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.player.QueueBottomSheetDialogFragment
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
+import com.codetaker.ammusic.utils.SwipeTouchListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.io.File
@@ -138,7 +140,15 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun clickListeners() {
+        binding.albumArt.setOnTouchListener(
+            SwipeTouchListener(
+                context = requireContext(),
+                onSwipeLeft = { playerViewModel.next() },
+                onSwipeRight = { playerViewModel.previous() }
+            )
+        )
         binding.playPauseBtn.setOnClickListener { playerViewModel.playPause() }
         binding.nextBtn.setOnClickListener { playerViewModel.next() }
         binding.prevBtn.setOnClickListener { playerViewModel.previous() }

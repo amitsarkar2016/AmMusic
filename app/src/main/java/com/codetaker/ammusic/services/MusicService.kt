@@ -253,6 +253,37 @@ class MusicService : MediaSessionService() {
         onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
     }
 
+    fun addToEndOfQueue(song: Song) {
+        if (songQueue.isEmpty()) {
+            setQueue(listOf(song), 0, 0L, autoPlay = true)
+            return
+        }
+        val updated = songQueue.toMutableList()
+        val copy = song.copy()
+        updated.add(copy)
+        songQueue = updated
+        player?.addMediaItem(copy.toMediaItem())
+        onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
+    }
+
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        if (fromIndex !in songQueue.indices || toIndex !in songQueue.indices || fromIndex == toIndex) {
+            return
+        }
+        val updated = songQueue.toMutableList()
+        val moved = updated.removeAt(fromIndex)
+        updated.add(toIndex, moved)
+        songQueue = updated
+        player?.moveMediaItem(fromIndex, toIndex)
+        onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
+    }
+
+    fun stopPlayback() {
+        player?.pause()
+        player?.seekTo(0L)
+        onPlayingChanged?.invoke(false)
+    }
+
     fun removeFromQueue(index: Int) {
         if (index !in songQueue.indices || songQueue.size <= 1) return
         val updated = songQueue.toMutableList()

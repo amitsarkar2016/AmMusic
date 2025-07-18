@@ -255,6 +255,18 @@ class PlayerViewModel @Inject constructor(
         musicService?.addNextInQueue(song)
     }
 
+    fun addToQueue(song: Song) {
+        musicService?.addToEndOfQueue(song)
+    }
+
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        musicService?.moveQueueItem(fromIndex, toIndex)
+    }
+
+    fun stopPlayback() {
+        musicService?.stopPlayback()
+    }
+
     fun removeFromQueue(index: Int) {
         musicService?.removeFromQueue(index)
     }

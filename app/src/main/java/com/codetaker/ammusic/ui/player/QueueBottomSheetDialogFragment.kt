@@ -9,6 +9,8 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.codetaker.ammusic.databinding.BottomSheetQueueBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import dagger.hilt.android.AndroidEntryPoint
@@ -23,6 +25,7 @@ class QueueBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     private val playerViewModel: PlayerViewModel by activityViewModels()
     private lateinit var queueAdapter: QueueAdapter
+    private lateinit var itemTouchHelper: ItemTouchHelper
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,14 +40,50 @@ class QueueBottomSheetDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         queueAdapter = QueueAdapter(
-            onItemClick = { index ->
-                playerViewModel.playAtIndex(index)
-            },
-            onRemoveClick = { index ->
-                playerViewModel.removeFromQueue(index)
-            }
+            onItemClick = { index -> playerViewModel.playAtIndex(index) },
+            onRemoveClick = { index -> playerViewModel.removeFromQueue(index) },
+            onStartDrag = { holder -> itemTouchHelper.startDrag(holder) }
         )
         binding.queueRecyclerView.adapter = queueAdapter
+
+        itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0
+        ) {
+            private var dragFrom = -1
+            private var dragTo = -1
+
+            override fun isLongPressDragEnabled(): Boolean = false
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder,
+            ): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                if (dragFrom == -1) dragFrom = from
+                dragTo = to
+                queueAdapter.onItemMoved(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun clearView(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+            ) {
+                super.clearView(recyclerView, viewHolder)
+                if (dragFrom != -1 && dragTo != -1 && dragFrom != dragTo) {
+                    playerViewModel.moveQueueItem(dragFrom, dragTo)
+                }
+                dragFrom = -1
+                dragTo = -1
+            }
+        })
+        itemTouchHelper.attachToRecyclerView(binding.queueRecyclerView)
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {

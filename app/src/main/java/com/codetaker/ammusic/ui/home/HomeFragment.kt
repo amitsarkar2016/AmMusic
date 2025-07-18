@@ -3,7 +3,6 @@ package com.codetaker.ammusic.ui.home
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -19,8 +18,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import coil.load
-import coil.transform.RoundedCornersTransformation
 import com.codetaker.ammusic.R
 import com.codetaker.ammusic.databinding.FragmentHomeBinding
 import com.codetaker.ammusic.extensions.replaceFragment
@@ -29,8 +26,10 @@ import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.ui.player.PlayerViewModel
 import com.codetaker.ammusic.ui.player.PlaylistDialogs
 import com.codetaker.ammusic.ui.player.PlaylistViewModel
+import com.codetaker.ammusic.ui.player.TrackDetailsDialog
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
+import com.codetaker.ammusic.utils.AudioMetadataHelper
 import com.codetaker.ammusic.utils.SwipeTouchListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -138,12 +137,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         if (song != null) {
                             binding.songName.text = song.title
                             binding.songArtist.text = song.artist
-                            binding.albumArt.load(song.albumArtPath?.let { Uri.parse(it) }) {
-                                crossfade(true)
-                                placeholder(R.drawable.logo)
-                                error(R.drawable.logo)
-                                transformations(RoundedCornersTransformation(12f))
-                            }
+                            AudioMetadataHelper.loadSongArtwork(binding.albumArt, song, 12f)
                         }
                     }
                 }
@@ -249,7 +243,8 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         val options = arrayOf(
             getString(R.string.play_next),
             getString(R.string.add_to_queue),
-            getString(R.string.add_to_playlist)
+            getString(R.string.add_to_playlist),
+            getString(R.string.song_info)
         )
         AlertDialog.Builder(requireContext())
             .setTitle(song.title)
@@ -272,6 +267,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         ).show()
                     }
                     2 -> PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
+                    3 -> TrackDetailsDialog.show(requireContext(), viewLifecycleOwner.lifecycleScope, song)
                 }
             }
             .show()

@@ -38,4 +38,7 @@
     <string name="reorder_queue">Reorder queue</string>
     <string name="add_to_queue">Add to Queue</string>
     <string name="added_to_queue">Added to queue</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="no_lyrics_found">No embedded or .lrc lyrics found for this track</string>
+    <string name="song_info">Song Info</string>
 </resources>

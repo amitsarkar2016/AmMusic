@@ -11,8 +11,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import coil.load
-import coil.transform.RoundedCornersTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,10 +18,13 @@ import com.codetaker.ammusic.R
 import com.codetaker.ammusic.core.RepeatMode
 import com.codetaker.ammusic.databinding.FragmentPlaySongBinding
 import com.codetaker.ammusic.ui.player.EqualizerBottomSheetDialogFragment
+import com.codetaker.ammusic.ui.player.LyricsBottomSheetDialogFragment
 import com.codetaker.ammusic.ui.player.PlayerViewModel
 import com.codetaker.ammusic.ui.player.PlaylistDialogs
 import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.player.QueueBottomSheetDialogFragment
+import com.codetaker.ammusic.ui.player.TrackDetailsDialog
+import com.codetaker.ammusic.utils.AudioMetadataHelper
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
 import com.codetaker.ammusic.utils.SwipeTouchListener
 import dagger.hilt.android.AndroidEntryPoint
@@ -74,12 +75,7 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                         binding.songArtist.text = song.artist
                         binding.finalDuration.text = formatTime(song.duration)
                         binding.seekBar.max = song.duration.coerceAtLeast(0L).toInt()
-                        binding.albumArt.load(song.albumArtPath?.let { Uri.parse(it) }) {
-                            crossfade(true)
-                            placeholder(R.drawable.logo)
-                            error(R.drawable.logo)
-                            transformations(RoundedCornersTransformation(24f))
-                        }
+                        AudioMetadataHelper.loadSongArtwork(binding.albumArt, song, 24f)
                     }
                 }
                 launch {
@@ -207,22 +203,28 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
         }
         val options = arrayOf(
             getString(R.string.up_next_queue),
+            getString(R.string.lyrics),
             getString(R.string.add_to_playlist),
             getString(R.string.equalizer),
             "${getString(R.string.playback_speed)} (${currentSpeed}x)",
-            timerLabel
+            timerLabel,
+            getString(R.string.song_info)
         )
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.player_options)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> QueueBottomSheetDialogFragment().show(childFragmentManager, "QueueBottomSheet")
-                    1 -> playerViewModel.currentSong.value?.let { song ->
+                    1 -> LyricsBottomSheetDialogFragment().show(childFragmentManager, "LyricsSheet")
+                    2 -> playerViewModel.currentSong.value?.let { song ->
                         PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
                     }
-                    2 -> EqualizerBottomSheetDialogFragment().show(childFragmentManager, "EqualizerSheet")
-                    3 -> showPlaybackSpeedDialog()
-                    4 -> showSleepTimerDialog()
+                    3 -> EqualizerBottomSheetDialogFragment().show(childFragmentManager, "EqualizerSheet")
+                    4 -> showPlaybackSpeedDialog()
+                    5 -> showSleepTimerDialog()
+                    6 -> playerViewModel.currentSong.value?.let { song ->
+                        TrackDetailsDialog.show(requireContext(), viewLifecycleOwner.lifecycleScope, song)
+                    }
                 }
             }
             .show()

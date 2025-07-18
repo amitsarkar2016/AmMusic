@@ -1,16 +1,13 @@
 package com.codetaker.ammusic.ui.home
 
-import android.net.Uri
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import coil.transform.RoundedCornersTransformation
-import com.codetaker.ammusic.R
 import com.codetaker.ammusic.models.Song
 import com.codetaker.ammusic.databinding.SongItemBinding
+import com.codetaker.ammusic.utils.AudioMetadataHelper
 
 class SongListAdapter(
     private val songListCallBack: SongListCallBack,
@@ -46,13 +43,8 @@ class SongListAdapter(
             binding.songName.text = item.title
             binding.albumName.text = item.artist
 
-            // Load album art with Coil
-            binding.companyImage.load(item.albumArtPath?.let { Uri.parse(it) }) {
-                crossfade(true)
-                placeholder(R.drawable.logo)
-                error(R.drawable.logo)
-                transformations(RoundedCornersTransformation(16f))
-            }
+            // Load album art with Coil + embedded fallback
+            AudioMetadataHelper.loadSongArtwork(binding.companyImage, item, 16f)
 
             binding.root.setOnClickListener {
                 songListCallBack.onClick(item)

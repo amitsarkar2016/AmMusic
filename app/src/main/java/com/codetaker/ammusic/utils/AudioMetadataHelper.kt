@@ -1,8 +1,10 @@
 package com.codetaker.ammusic.utils
 
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.ImageView
+import androidx.palette.graphics.Palette
 import coil.load
 import coil.transform.RoundedCornersTransformation
 import com.codetaker.ammusic.R
@@ -30,15 +32,33 @@ object AudioMetadataHelper {
         imageView: ImageView,
         song: Song,
         cornerRadiusPx: Float,
+        onPaletteColor: ((Int) -> Unit)? = null,
     ) {
         val artUri = song.albumArtPath?.let { Uri.parse(it) }
         imageView.tag = song.filePath
         imageView.load(artUri) {
             crossfade(true)
+            allowHardware(onPaletteColor == null)
             placeholder(R.drawable.logo)
             error(R.drawable.logo)
             transformations(RoundedCornersTransformation(cornerRadiusPx))
             listener(
+                onSuccess = { _, result ->
+                    if (onPaletteColor != null && imageView.tag == song.filePath) {
+                        val bmp = (result.drawable as? BitmapDrawable)?.bitmap
+                        if (bmp != null) {
+                            Palette.from(bmp).generate { palette ->
+                                val color = palette?.getMutedColor(0)
+                                    ?.takeIf { it != 0 }
+                                    ?: palette?.getDominantColor(0)
+                                    ?: 0
+                                if (color != 0 && imageView.tag == song.filePath) {
+                                    onPaletteColor(color)
+                                }
+                            }
+                        }
+                    }
+                },
                 onError = { _, _ ->
                     ioScope.launch {
                         val embedded = extractEmbeddedArt(song.filePath) ?: return@launch
@@ -46,9 +66,28 @@ object AudioMetadataHelper {
                             if (imageView.tag == song.filePath) {
                                 imageView.load(embedded) {
                                     crossfade(true)
+                                    allowHardware(onPaletteColor == null)
                                     placeholder(R.drawable.logo)
                                     error(R.drawable.logo)
                                     transformations(RoundedCornersTransformation(cornerRadiusPx))
+                                    listener(
+                                        onSuccess = { _, result ->
+                                            if (onPaletteColor != null && imageView.tag == song.filePath) {
+                                                val bmp = (result.drawable as? BitmapDrawable)?.bitmap
+                                                if (bmp != null) {
+                                                    Palette.from(bmp).generate { palette ->
+                                                        val color = palette?.getMutedColor(0)
+                                                            ?.takeIf { it != 0 }
+                                                            ?: palette?.getDominantColor(0)
+                                                            ?: 0
+                                                        if (color != 0 && imageView.tag == song.filePath) {
+                                                            onPaletteColor(color)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
                                 }
                             }
                         }

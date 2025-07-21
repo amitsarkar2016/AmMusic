@@ -2,6 +2,8 @@ package com.codetaker.ammusic.ui.playsong
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -9,6 +11,8 @@ import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -27,6 +31,7 @@ import com.codetaker.ammusic.ui.player.TrackDetailsDialog
 import com.codetaker.ammusic.utils.AudioMetadataHelper
 import com.codetaker.ammusic.utils.GeneralFunctions.formatTime
 import com.codetaker.ammusic.utils.SwipeTouchListener
+import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.io.File
@@ -43,6 +48,9 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentPlaySongBinding.bind(view)
+
+        val isTwoPane = requireActivity().findViewById<View?>(R.id.playerContainer) != null
+        binding.backBtn.isVisible = !isTwoPane
 
         clickListeners()
         observeState()
@@ -75,7 +83,9 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                         binding.songArtist.text = song.artist
                         binding.finalDuration.text = formatTime(song.duration)
                         binding.seekBar.max = song.duration.coerceAtLeast(0L).toInt()
-                        AudioMetadataHelper.loadSongArtwork(binding.albumArt, song, 24f)
+                        AudioMetadataHelper.loadSongArtwork(binding.albumArt, song, 24f) { swatchColor ->
+                            applyDynamicBackground(swatchColor)
+                        }
                     }
                 }
                 launch {
@@ -273,6 +283,21 @@ class PlaySongFragment : Fragment(R.layout.fragment_play_song) {
                 }
             }
             .show()
+    }
+
+    private fun applyDynamicBackground(swatchColor: Int) {
+        val currentBinding = _binding ?: return
+        val surfaceColor = MaterialColors.getColor(
+            currentBinding.root,
+            com.google.android.material.R.attr.colorSurface,
+            Color.BLACK
+        )
+        val blendedTop = ColorUtils.blendARGB(surfaceColor, swatchColor, 0.35f)
+        val gradient = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(blendedTop, surfaceColor)
+        )
+        currentBinding.root.background = gradient
     }
 
     override fun onDestroyView() {

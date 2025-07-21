@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.IBinder
+import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -16,6 +17,7 @@ import com.codetaker.ammusic.extensions.replaceFragment
 import com.codetaker.ammusic.services.MusicService
 import com.codetaker.ammusic.ui.home.HomeFragment
 import com.codetaker.ammusic.ui.player.PlayerViewModel
+import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -42,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.mainContainer)) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val systemBars =
                 insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
@@ -51,6 +53,11 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             replaceFragment(HomeFragment(), R.id.mainContainer, false)
+        }
+        if (findViewById<View?>(R.id.playerContainer) != null &&
+            supportFragmentManager.findFragmentById(R.id.playerContainer) == null
+        ) {
+            replaceFragment(PlaySongFragment(), R.id.playerContainer, false)
         }
 
         // Bind to MusicService — single connection shared via PlayerViewModel

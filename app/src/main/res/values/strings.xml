@@ -55,4 +55,15 @@
     <string name="m3u_exported">Exported playlist to .m3u</string>
     <string name="m3u_imported">Imported %1$d matching songs</string>
     <string name="m3u_no_matches">No matching library songs found in .m3u</string>
+    <string name="settings">Settings</string>
+    <string name="theme_mode">App Theme</string>
+    <string name="theme_system">System Default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="min_track_duration">Minimum Track Duration</string>
+    <string name="excluded_folders">Excluded Folders</string>
+    <string name="add_excluded_folder">Add Excluded Folder</string>
+    <string name="folder_path_hint">/storage/emulated/0/WhatsApp/Media</string>
+    <string name="show_mini_progress">Show mini-player progress bar</string>
+    <string name="headset_auto_resume">Resume playback on headset connect</string>
 </resources>

@@ -19,6 +19,7 @@ espresso-core = "3.6.1"
 hiltAndroid = "2.51.1"
 coil = "2.7.0"
 datastore = "1.1.1"
+palette = "1.0.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core-ktx" }
@@ -46,6 +47,9 @@ coil = { module = "io.coil-kt:coil", version.ref = "coil" }
 
 # DataStore
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+
+# Palette
+palette-ktx = { module = "androidx.palette:palette-ktx", version.ref = "palette" }
 
 # Testing
 junit = { module = "junit:junit", version.ref = "junit" }

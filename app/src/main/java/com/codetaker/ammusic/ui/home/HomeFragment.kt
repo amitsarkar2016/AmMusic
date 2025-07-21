@@ -29,6 +29,7 @@ import com.codetaker.ammusic.ui.player.PlaylistViewModel
 import com.codetaker.ammusic.ui.player.TrackDetailsDialog
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
+import com.codetaker.ammusic.ui.settings.SettingsFragment
 import com.codetaker.ammusic.utils.AudioMetadataHelper
 import com.codetaker.ammusic.utils.LibraryTab
 import com.codetaker.ammusic.utils.M3uPlaylistHelper
@@ -297,12 +298,21 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         binding.musicPlayLL.setOnTouchListener(
             SwipeTouchListener(
                 context = requireContext(),
-                onTap = { replaceFragmentIfNeeded(PlaySongFragment(), R.id.mainContainer) },
+                onTap = {
+                    val isTwoPane = requireActivity().findViewById<View?>(R.id.playerContainer) != null
+                    if (!isTwoPane) {
+                        replaceFragmentIfNeeded(PlaySongFragment(), R.id.mainContainer)
+                    }
+                },
                 onSwipeLeft = { playerViewModel.next() },
                 onSwipeRight = { playerViewModel.previous() },
                 onSwipeDown = { playerViewModel.stopPlayback() }
             )
         )
+
+        binding.settingsBtn.setOnClickListener {
+            replaceFragment(SettingsFragment(), R.id.mainContainer, true)
+        }
 
         binding.searchBtn.setOnClickListener {
             replaceFragment(SearchSongFragment(), R.id.mainContainer, true)

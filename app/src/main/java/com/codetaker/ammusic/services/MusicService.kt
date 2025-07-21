@@ -1,12 +1,19 @@
 package com.codetaker.ammusic.services
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Binder
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -53,6 +60,8 @@ class MusicService : MediaSessionService() {
     private var songQueue: List<Song> = emptyList()
     private var sleepTimer: CountDownTimer? = null
     private var sleepTimerRemainingMs: Long = 0L
+    private var audioManager: AudioManager? = null
+    private var hasInitializedAudioDevices = false
 
     // Callbacks
     var onSongChanged: ((Song) -> Unit)? = null
@@ -116,6 +125,44 @@ class MusicService : MediaSessionService() {
         mediaSession = session
         addSession(session)
         updateNotificationFavoriteButton()
+        registerHeadsetCallback()
+    }
+
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+            if (!hasInitializedAudioDevices) {
+                hasInitializedAudioDevices = true
+                return
+            }
+            val isHeadsetAdded = addedDevices.orEmpty().any { device ->
+                when (device.type) {
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    -> true
+                    else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        device.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                }
+            }
+            if (isHeadsetAdded) {
+                serviceScope.launch {
+                    val activePlayer = player ?: return@launch
+                    if (preferencesManager.isAutoResumeHeadsetOnce() &&
+                        !activePlayer.isPlaying &&
+                        activePlayer.mediaItemCount > 0
+                    ) {
+                        activePlayer.play()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun registerHeadsetCallback() {
+        val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioManager = manager
+        manager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
     }
 
     private val mediaSessionCallback = object : MediaSession.Callback {
@@ -412,6 +459,8 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+        audioManager = null
         sleepTimer?.cancel()
         sleepTimer = null
         onSongChanged = null

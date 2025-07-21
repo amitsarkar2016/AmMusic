@@ -91,6 +91,9 @@ dependencies {
     // DataStore
     implementation(libs.datastore.preferences)
 
+    // Palette
+    implementation(libs.palette.ktx)
+
     // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -30,8 +30,12 @@ import com.codetaker.ammusic.ui.player.TrackDetailsDialog
 import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
 import com.codetaker.ammusic.utils.AudioMetadataHelper
+import com.codetaker.ammusic.utils.LibraryTab
+import com.codetaker.ammusic.utils.SongGroup
 import com.codetaker.ammusic.utils.SwipeTouchListener
+import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -39,6 +43,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private lateinit var songListAdapter: SongListAdapter
+    private lateinit var groupListAdapter: GroupListAdapter
     private var isUserSeeking = false
 
     private val viewModel: HomeViewModel by viewModels()
@@ -80,8 +85,12 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         _binding = FragmentHomeBinding.bind(view)
 
         songListAdapter = SongListAdapter(this)
+        groupListAdapter = GroupListAdapter { group ->
+            viewModel.selectGroup(group)
+        }
         binding.songsRV.adapter = songListAdapter
 
+        setupLibraryTabs()
         ensureAudioPermission()
         observeState()
         clickListeners()
@@ -101,6 +110,33 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         })
     }
 
+    private fun setupLibraryTabs() {
+        val tabs = listOf(
+            LibraryTab.SONGS to R.string.tab_songs,
+            LibraryTab.ALBUMS to R.string.tab_albums,
+            LibraryTab.ARTISTS to R.string.tab_artists,
+            LibraryTab.FOLDERS to R.string.tab_folders,
+            LibraryTab.SMART to R.string.tab_smart
+        )
+        binding.libraryTabs.removeAllTabs()
+        tabs.forEach { (tab, titleRes) ->
+            binding.libraryTabs.addTab(
+                binding.libraryTabs.newTab().setText(titleRes).setTag(tab)
+            )
+        }
+        binding.libraryTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab?) {
+                val chosen = tab?.tag as? LibraryTab ?: LibraryTab.SONGS
+                viewModel.selectTab(chosen)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {}
+            override fun onTabReselected(tab: TabLayout.Tab?) {
+                viewModel.selectGroup(null)
+            }
+        })
+    }
+
     private fun ensureAudioPermission() {
         val missing = requiredPermissions.filter { perm ->
             ContextCompat.checkSelfPermission(requireContext(), perm) !=
@@ -115,12 +151,44 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.songsList.collect { songs ->
-                        songListAdapter.submitList(songs)
-                        binding.emptyState.isVisible = songs.isEmpty() && !viewModel.isLoading.value
-                        binding.songsRV.isVisible = songs.isNotEmpty()
+                    combine(
+                        viewModel.selectedTab,
+                        viewModel.selectedGroup,
+                        viewModel.songsList,
+                        viewModel.groupsList
+                    ) { tab, group, songs, groups ->
+                        LibraryBrowseState(tab, group, songs, groups)
+                    }.collect { state ->
+                        val tab = state.tab
+                        val group = state.group
+                        val songs = state.songs
+                        val groups = state.groups
+
                         if (songs.isNotEmpty()) {
                             playerViewModel.restoreLastPlayedIfNeeded(songs)
+                        }
+
+                        val showingSongs = tab == LibraryTab.SONGS || group != null
+                        binding.activeFilterBar.isVisible = group != null
+                        binding.activeFilterTitle.text = group?.title.orEmpty()
+
+                        if (showingSongs) {
+                            val displayedSongs = group?.songs ?: songs
+                            if (binding.songsRV.adapter !== songListAdapter) {
+                                binding.songsRV.adapter = songListAdapter
+                            }
+                            songListAdapter.submitList(displayedSongs)
+                            binding.emptyState.isVisible =
+                                displayedSongs.isEmpty() && !viewModel.isLoading.value
+                            binding.songsRV.isVisible = displayedSongs.isNotEmpty()
+                        } else {
+                            if (binding.songsRV.adapter !== groupListAdapter) {
+                                binding.songsRV.adapter = groupListAdapter
+                            }
+                            groupListAdapter.submitList(groups)
+                            binding.emptyState.isVisible =
+                                groups.isEmpty() && !viewModel.isLoading.value
+                            binding.songsRV.isVisible = groups.isNotEmpty()
                         }
                     }
                 }
@@ -129,6 +197,11 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         binding.swipeRefresh.isRefreshing = loading
                         binding.loadingBar.isVisible = loading && songListAdapter.currentList.isEmpty()
                         if (loading) binding.emptyState.isVisible = false
+                    }
+                }
+                launch {
+                    viewModel.showMiniProgress.collect { showProgress ->
+                        binding.seekBar.isVisible = showProgress
                     }
                 }
                 launch {
@@ -171,6 +244,9 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun clickListeners() {
+        binding.clearFilterBtn.setOnClickListener {
+            viewModel.selectGroup(null)
+        }
         binding.playPauseBtn.setOnClickListener {
             playerViewModel.playPause()
         }
@@ -216,7 +292,9 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
             "Title (A-Z)",
             "Artist (A-Z)",
             "Date Added (Newest)",
-            "Favorites Only"
+            "Favorites Only",
+            "Most Played",
+            "Recently Played"
         )
         AlertDialog.Builder(requireContext())
             .setTitle("Sort Songs")
@@ -226,6 +304,8 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                     1 -> viewModel.setSortOrder("artist")
                     2 -> viewModel.setSortOrder("date")
                     3 -> viewModel.setSortOrder("favorites")
+                    4 -> viewModel.setSortOrder("most_played")
+                    5 -> viewModel.setSortOrder("recently_played")
                 }
             }
             .show()
@@ -277,4 +357,11 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         super.onDestroyView()
         _binding = null
     }
+
+    private data class LibraryBrowseState(
+        val tab: LibraryTab,
+        val group: SongGroup?,
+        val songs: List<Song>,
+        val groups: List<SongGroup>,
+    )
 }

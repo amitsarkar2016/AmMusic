@@ -128,6 +128,65 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/selectionBar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorPrimaryContainer"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/_10sdp"
+            android:paddingVertical="@dimen/_6sdp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/activeFilterBar">
+
+            <TextView
+                android:id="@+id/selectionCountTv"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="?attr/colorOnPrimaryContainer"
+                android:textSize="@dimen/_12ssp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/selectionSelectAllBtn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:text="@string/select_all"
+                android:textColor="?attr/colorOnPrimaryContainer" />
+
+            <Button
+                android:id="@+id/selectionAddQueueBtn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:text="@string/add_to_queue"
+                android:textColor="?attr/colorOnPrimaryContainer" />
+
+            <Button
+                android:id="@+id/selectionAddPlaylistBtn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:text="@string/playlists"
+                android:textColor="?attr/colorOnPrimaryContainer" />
+
+            <ImageView
+                android:id="@+id/selectionCancelBtn"
+                android:layout_width="@dimen/_22sdp"
+                android:layout_height="@dimen/_22sdp"
+                android:contentDescription="@android:string/cancel"
+                android:src="@drawable/ic_cross"
+                app:tint="?attr/colorOnPrimaryContainer" />
+        </LinearLayout>
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/songsRV"
             android:layout_width="0dp"
@@ -136,7 +195,7 @@
             app:layout_constraintBottom_toTopOf="@+id/musicPlayLL"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/activeFilterBar"
+            app:layout_constraintTop_toBottomOf="@+id/selectionBar"
             tools:listitem="@layout/song_item" />
 
         <!-- Loading State -->

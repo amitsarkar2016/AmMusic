@@ -31,6 +31,7 @@ import com.codetaker.ammusic.ui.playsong.PlaySongFragment
 import com.codetaker.ammusic.ui.searchsong.SearchSongFragment
 import com.codetaker.ammusic.utils.AudioMetadataHelper
 import com.codetaker.ammusic.utils.LibraryTab
+import com.codetaker.ammusic.utils.M3uPlaylistHelper
 import com.codetaker.ammusic.utils.SongGroup
 import com.codetaker.ammusic.utils.SwipeTouchListener
 import com.google.android.material.tabs.TabLayout
@@ -49,6 +50,43 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
     private val viewModel: HomeViewModel by viewModels()
     private val playerViewModel: PlayerViewModel by activityViewModels()
     private val playlistViewModel: PlaylistViewModel by activityViewModels()
+    private var pendingM3uSongsToExport: List<Song> = emptyList()
+
+    private val createM3uLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+            val targetUri = uri ?: return@registerForActivityResult
+            val songs = pendingM3uSongsToExport
+            pendingM3uSongsToExport = emptyList()
+            runCatching {
+                requireContext().contentResolver.openOutputStream(targetUri)?.use { out ->
+                    out.write(M3uPlaylistHelper.exportToM3u(songs).toByteArray())
+                }
+                Toast.makeText(requireContext(), getString(R.string.m3u_exported), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val openM3uLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val sourceUri = uri ?: return@registerForActivityResult
+            val content = runCatching {
+                requireContext().contentResolver.openInputStream(sourceUri)?.bufferedReader()?.use {
+                    it.readText()
+                }
+            }.getOrNull().orEmpty()
+            val name = sourceUri.lastPathSegment
+                ?.substringAfterLast('/')
+                ?.substringBeforeLast('.')
+                ?.ifBlank { "Imported Playlist" }
+                ?: "Imported Playlist"
+            playlistViewModel.importM3uPlaylist(name, content) { matchedCount ->
+                val msg = if (matchedCount > 0) {
+                    getString(R.string.m3u_imported, matchedCount)
+                } else {
+                    getString(R.string.m3u_no_matches)
+                }
+                Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+            }
+        }
 
     private val audioPermission: String
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -84,7 +122,10 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentHomeBinding.bind(view)
 
-        songListAdapter = SongListAdapter(this)
+        songListAdapter = SongListAdapter(this) { selectedCount ->
+            binding.selectionBar.isVisible = selectedCount > 0
+            binding.selectionCountTv.text = getString(R.string.selected_count, selectedCount)
+        }
         groupListAdapter = GroupListAdapter { group ->
             viewModel.selectGroup(group)
         }
@@ -272,7 +313,36 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
         }
 
         binding.playlistsBtn.setOnClickListener {
-            PlaylistDialogs.showPlaylistsDialog(this, playlistViewModel, playerViewModel)
+            PlaylistDialogs.showPlaylistsDialog(
+                fragment = this,
+                playlistViewModel = playlistViewModel,
+                playerViewModel = playerViewModel,
+                onExportPlaylist = { playlist, songs ->
+                    pendingM3uSongsToExport = songs
+                    createM3uLauncher.launch("${playlist.name}.m3u")
+                },
+                onImportM3u = {
+                    openM3uLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "text/plain", "*/*"))
+                }
+            )
+        }
+
+        binding.selectionSelectAllBtn.setOnClickListener {
+            songListAdapter.selectAll()
+        }
+        binding.selectionCancelBtn.setOnClickListener {
+            songListAdapter.exitSelectionMode()
+        }
+        binding.selectionAddQueueBtn.setOnClickListener {
+            val selected = songListAdapter.getSelectedSongs()
+            selected.forEach { playerViewModel.addToQueue(it) }
+            songListAdapter.exitSelectionMode()
+            Toast.makeText(requireContext(), getString(R.string.added_to_queue), Toast.LENGTH_SHORT).show()
+        }
+        binding.selectionAddPlaylistBtn.setOnClickListener {
+            val selected = songListAdapter.getSelectedSongs()
+            PlaylistDialogs.showAddSongsToPlaylistDialog(this, selected, playlistViewModel)
+            songListAdapter.exitSelectionMode()
         }
 
         binding.swipeRefresh.setOnRefreshListener {
@@ -324,6 +394,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
             getString(R.string.play_next),
             getString(R.string.add_to_queue),
             getString(R.string.add_to_playlist),
+            getString(R.string.select_multiple),
             getString(R.string.song_info)
         )
         AlertDialog.Builder(requireContext())
@@ -347,7 +418,8 @@ class HomeFragment : Fragment(R.layout.fragment_home), SongListCallBack {
                         ).show()
                     }
                     2 -> PlaylistDialogs.showAddToPlaylistDialog(this, song, playlistViewModel)
-                    3 -> TrackDetailsDialog.show(requireContext(), viewLifecycleOwner.lifecycleScope, song)
+                    3 -> songListAdapter.enterSelectionMode(song)
+                    4 -> TrackDetailsDialog.show(requireContext(), viewLifecycleOwner.lifecycleScope, song)
                 }
             }
             .show()

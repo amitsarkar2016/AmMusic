@@ -1,1 +1,6 @@
-Test Release
+• Upgraded to Media3 with lock-screen & notification controls + Favorite toggle
+• Added Home Screen Widget and Android Auto library browsing
+• Added Playlists, Smart Lists, .m3u import/export, and multi-select
+• Added Up Next queue reordering, playback speed, sleep timer, and swipe gestures
+• Added Audio Equalizer, Bass Boost, synced .lrc/ID3 lyrics, and Track Info
+• Added Dynamic album-art theming, Dark/Light settings, and tablet two-pane layout

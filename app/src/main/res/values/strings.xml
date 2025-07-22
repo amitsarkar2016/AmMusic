@@ -66,4 +66,9 @@
     <string name="folder_path_hint">/storage/emulated/0/WhatsApp/Media</string>
     <string name="show_mini_progress">Show mini-player progress bar</string>
     <string name="headset_auto_resume">Resume playback on headset connect</string>
+    <string name="widget_description">AmMusic playback controls</string>
+    <string name="widget_idle">Tap to open library</string>
+    <string name="widget_prev">Previous</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_next">Next</string>
 </resources>

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -17,46 +16,53 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionResult
 import com.codetaker.ammusic.R
+import com.codetaker.ammusic.data.local.db.PlaylistDao
+import com.codetaker.ammusic.data.repositories.SongsRepository
 import com.codetaker.ammusic.models.Song
+import com.codetaker.ammusic.services.MediaLibraryBrowseHelper.toPlayableMediaItem
 import com.codetaker.ammusic.ui.main.MainActivity
+import com.codetaker.ammusic.ui.widget.MusicWidgetProvider
 import com.codetaker.ammusic.utils.PreferencesManager
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @AndroidEntryPoint
 @UnstableApi
-class MusicService : MediaSessionService() {
+class MusicService : MediaLibraryService() {
     companion object {
-        const val ACTION_LOCAL_BIND = "com.codetaker.ammusic.action.LOCAL_BIND"
+        val ACTION_LOCAL_BIND: String = "com.codetaker.ammusic.action.LOCAL_BIND.${UUID.randomUUID()}"
         private const val ACTION_TOGGLE_FAVORITE = "com.codetaker.ammusic.action.TOGGLE_FAVORITE"
     }
 
     @Inject
     lateinit var preferencesManager: PreferencesManager
 
+    @Inject
+    lateinit var songsRepository: SongsRepository
+
+    @Inject
+    lateinit var playlistDao: PlaylistDao
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val binder = MusicBinder()
     private val audioEffectsManager = AudioEffectsManager()
     private var player: ExoPlayer? = null
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private var songQueue: List<Song> = emptyList()
     private var sleepTimer: CountDownTimer? = null
     private var sleepTimerRemainingMs: Long = 0L
@@ -118,14 +124,30 @@ class MusicService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val session = MediaSession.Builder(this, exoPlayer)
+        val callback = MediaLibraryBrowseHelper.createLibraryCallback(
+            scope = serviceScope,
+            songsRepository = songsRepository,
+            playlistDao = playlistDao,
+            favoriteAction = ACTION_TOGGLE_FAVORITE,
+            buildFavoriteButton = ::buildFavoriteCommandButton,
+            onToggleFavorite = { toggleFavorite() }
+        )
+        val session = MediaLibrarySession.Builder(this, exoPlayer, callback)
             .setSessionActivity(sessionPendingIntent)
-            .setCallback(mediaSessionCallback)
             .build()
         mediaSession = session
         addSession(session)
         updateNotificationFavoriteButton()
         registerHeadsetCallback()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            MusicWidgetProvider.ACTION_PLAY_PAUSE -> playPause()
+            MusicWidgetProvider.ACTION_NEXT -> nextSong()
+            MusicWidgetProvider.ACTION_PREV -> previousSong()
+        }
+        return super.onStartCommand(intent, flags, startId)
     }
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
@@ -165,35 +187,6 @@ class MusicService : MediaSessionService() {
         manager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
     }
 
-    private val mediaSessionCallback = object : MediaSession.Callback {
-        override fun onConnect(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult {
-            val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-                .buildUpon()
-                .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(sessionCommands)
-                .setCustomLayout(listOf(buildFavoriteCommandButton()))
-                .build()
-        }
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle,
-        ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction == ACTION_TOGGLE_FAVORITE) {
-                toggleFavorite()
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-            }
-            return super.onCustomCommand(session, controller, customCommand, args)
-        }
-    }
-
     private fun buildFavoriteCommandButton(): CommandButton {
         val isFav = currentSong()?.isFavorite == true
         return CommandButton.Builder()
@@ -209,7 +202,7 @@ class MusicService : MediaSessionService() {
         mediaSession?.setCustomLayout(listOf(buildFavoriteCommandButton()))
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         return mediaSession
     }
 
@@ -218,15 +211,27 @@ class MusicService : MediaSessionService() {
         return super.onBind(intent)
     }
 
+    private fun updateWidgets() {
+        val song = currentSong()
+        MusicWidgetProvider.updateWidgets(
+            context = this,
+            title = song?.title,
+            artist = song?.artist,
+            isPlaying = isPlaying()
+        )
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             currentSong()?.let { onSongChanged?.invoke(it) }
             onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
             updateNotificationFavoriteButton()
+            updateWidgets()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             onPlayingChanged?.invoke(isPlaying)
+            updateWidgets()
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
@@ -242,19 +247,6 @@ class MusicService : MediaSessionService() {
         }
     }
 
-    private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
-        .setUri(filePath)
-        .setMediaId(filePath)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .setArtworkUri(albumArtPath?.let { Uri.parse(it) })
-                .build()
-        )
-        .build()
-
     fun setQueue(
         queue: List<Song>,
         startIndex: Int,
@@ -264,7 +256,7 @@ class MusicService : MediaSessionService() {
         if (queue.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, queue.lastIndex)
         songQueue = queue.map { it.copy() }
-        val mediaItems = songQueue.map { it.toMediaItem() }
+        val mediaItems = songQueue.map { it.toPlayableMediaItem() }
         player?.setMediaItems(mediaItems, safeIndex, startPositionMs.coerceAtLeast(0L))
         player?.prepare()
         if (autoPlay) {
@@ -274,6 +266,7 @@ class MusicService : MediaSessionService() {
         }
         onQueueChanged?.invoke(songQueue.toList(), safeIndex)
         updateNotificationFavoriteButton()
+        updateWidgets()
     }
 
     fun getQueue(): List<Song> = songQueue.toList()
@@ -296,7 +289,7 @@ class MusicService : MediaSessionService() {
         val copy = song.copy()
         updated.add(insertIndex, copy)
         songQueue = updated
-        player?.addMediaItem(insertIndex, copy.toMediaItem())
+        player?.addMediaItem(insertIndex, copy.toPlayableMediaItem())
         onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
     }
 
@@ -309,7 +302,7 @@ class MusicService : MediaSessionService() {
         val copy = song.copy()
         updated.add(copy)
         songQueue = updated
-        player?.addMediaItem(copy.toMediaItem())
+        player?.addMediaItem(copy.toPlayableMediaItem())
         onQueueChanged?.invoke(songQueue.toList(), getCurrentQueueIndex())
     }
 
@@ -480,6 +473,7 @@ class MusicService : MediaSessionService() {
         }
         mediaSession = null
         player = null
+        MusicWidgetProvider.updateWidgets(this, null, null, false)
         super.onDestroy()
     }
 }

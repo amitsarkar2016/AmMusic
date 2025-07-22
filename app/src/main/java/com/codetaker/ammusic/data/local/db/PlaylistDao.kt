@@ -41,6 +41,9 @@ interface PlaylistDao {
     )
     fun getPlaylistsWithCount(): Flow<List<PlaylistWithCount>>
 
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getAllPlaylistsOnce(): List<Playlist>
+
     @Query(
         """
         SELECT s.* FROM songs s
